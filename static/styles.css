@@ -9,10 +9,12 @@
   --bg-deep: #1a1b26;
   --bg-surface: #292e42;
   --border: #414868;
+  --border-subtle: var(--border);
   --text-primary: #c0caf5;
   --text-body: #a9b1d6;
   --text-muted: #565f89;
   --accent: #7aa2f7;
+  --accent-primary: var(--accent);
   --cyan: #7dcfff;
   --os-macos: #bb9af7;
   --os-windows: #a9b1d6;
@@ -223,11 +225,95 @@ body {
   align-items: start;
 }
 
+.section-search,
 .section-fleet,
 .section-drops,
 .section-links {
   grid-column: 1 / -1;
   min-width: 0;
+}
+
+/* ==========================================================================
+   Brave Search Bar
+   ========================================================================== */
+
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  background-color: var(--bg-deep);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.search-bar:hover {
+  border-color: var(--text-muted);
+}
+
+.search-bar:focus-within {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px rgba(122, 162, 247, 0.25);
+}
+
+.search-bar-icon {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: color var(--transition);
+}
+
+.search-bar:focus-within .search-bar-icon {
+  color: var(--accent-primary);
+}
+
+.search-bar-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-1);
+  background-color: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.search-bar-input::placeholder {
+  color: var(--text-muted);
+}
+
+.search-bar-input:focus {
+  outline: none;
+}
+
+.search-bar-kbd {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-surface);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+@media (min-width: 480px) {
+  .search-bar-kbd {
+    display: inline-flex;
+  }
+}
+
+.search-bar-submit {
+  flex-shrink: 0;
 }
 
 .fleet-grid {

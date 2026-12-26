@@ -19,6 +19,8 @@ const els = {
   installBtn: document.getElementById("install-btn"),
   refreshBtn: document.getElementById("refresh-btn"),
   offlineBanner: document.getElementById("offline-banner"),
+  braveSearchForm: document.getElementById("brave-search-form"),
+  braveSearchInput: document.getElementById("brave-search-input"),
   fleetGrid: document.getElementById("fleet-grid"),
   fleetUpdated: document.getElementById("fleet-updated"),
   dropsCount: document.getElementById("drops-count"),
@@ -91,6 +93,69 @@ function extractHostname(urlString) {
   } catch {
     return urlString;
   }
+}
+
+function resolveDirectUrl(rawInput) {
+  const value = String(rawInput || "").trim();
+  if (!value || /\s/.test(value)) {
+    return null;
+  }
+
+  // Explicit http(s) URL
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      const parsed = new URL(value);
+      if ((parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname) {
+        return parsed.href;
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  // Bare localhost[:port][/path]
+  if (/^localhost(?::\d{1,5})?(?:[/?#].*)?$/i.test(value)) {
+    try {
+      return new URL(`http://${value}`).href;
+    } catch {
+      return null;
+    }
+  }
+
+  // Bare IPv4[:port][/path]
+  const ipv4Match = value.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?::\d{1,5})?(?:[/?#].*)?$/);
+  if (ipv4Match) {
+    const octets = ipv4Match.slice(1, 5).map(Number);
+    if (octets.every((n) => n >= 0 && n <= 255)) {
+      try {
+        return new URL(`http://${value}`).href;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  // Bare domain[:port][/path] (e.g., github.com, mac-mini.tailnet.ts.net:8443)
+  if (/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::\d{1,5})?(?:[/?#].*)?$/i.test(value)) {
+    try {
+      return new URL(`https://${value}`).href;
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+function isTypingElement(el) {
+  if (!el || !(el instanceof HTMLElement)) return false;
+  const tag = el.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+    return true;
+  }
+  return Boolean(el.isContentEditable);
 }
 
 function thresholdClass(percent) {
@@ -630,6 +695,48 @@ async function loadLinks() {
 // ---------------------------------------------------------------------------
 // Events, Polling & PWA Setup
 // ---------------------------------------------------------------------------
+
+if (els.braveSearchForm && els.braveSearchInput) {
+  els.braveSearchForm.addEventListener("submit", (event) => {
+    const trimmed = els.braveSearchInput.value.trim();
+    if (!trimmed) {
+      event.preventDefault();
+      els.braveSearchInput.focus();
+      return;
+    }
+
+    const directUrl = resolveDirectUrl(trimmed);
+    if (directUrl) {
+      event.preventDefault();
+      window.location.assign(directUrl);
+      return;
+    }
+
+    els.braveSearchInput.value = trimmed;
+  });
+}
+
+document.addEventListener("keydown", (event) => {
+  if (!els.braveSearchInput) return;
+
+  if (
+    event.key === "/" &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    !isTypingElement(event.target) &&
+    !isTypingElement(document.activeElement)
+  ) {
+    event.preventDefault();
+    els.braveSearchInput.focus();
+    els.braveSearchInput.select();
+    return;
+  }
+
+  if (event.key === "Escape" && document.activeElement === els.braveSearchInput) {
+    els.braveSearchInput.blur();
+  }
+});
 
 function setLinkFormOpen(isOpen) {
   els.linkForm.hidden = !isOpen;
