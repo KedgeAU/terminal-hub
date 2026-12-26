@@ -1,8 +1,8 @@
-const CACHE_NAME = "terminal-hub-shell-v1";
+const CACHE_NAME = "terminal-hub-shell-v4";
 const SHELL_ASSETS = [
   "/",
-  "/styles.css",
-  "/app.js",
+  "/styles.css?v=4",
+  "/app.js?v=4",
   "/manifest.json",
   "/icon.svg"
 ];

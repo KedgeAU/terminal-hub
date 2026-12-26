@@ -625,59 +625,41 @@ function renderLinks() {
 
   if (state.links.length === 0) {
     els.linksList.appendChild(
-      createEl("div", "empty-state", "No bookmarks yet. Add a quick-launch link above.")
+      createEl("div", "empty-state", "No bookmarks yet. Click + Add Link to add a quick-launch tile.")
     );
     return;
   }
 
-  const groups = new Map();
   for (const link of state.links) {
-    const category = link.category || "General";
-    if (!groups.has(category)) {
-      groups.set(category, []);
-    }
-    groups.get(category).push(link);
-  }
+    const tile = createEl("div", "link-tile");
 
-  for (const [category, items] of groups.entries()) {
-    const groupEl = createEl("div", "link-group");
-    groupEl.appendChild(createEl("h3", "link-group-title", category));
+    const anchor = createEl("a", "link-tile-anchor");
+    anchor.href = link.url;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    anchor.appendChild(createEl("span", "link-title", link.title));
+    anchor.appendChild(createEl("span", "link-host mono", extractHostname(link.url)));
 
-    const itemsWrap = createEl("div", "link-items");
-    for (const link of items) {
-      const row = createEl("div", "link-row");
+    const delBtn = createEl("button", "link-tile-delete", "×");
+    delBtn.type = "button";
+    delBtn.setAttribute("aria-label", `Delete ${link.title}`);
+    delBtn.title = `Remove ${link.title}`;
+    delBtn.addEventListener("click", async () => {
+      delBtn.disabled = true;
+      try {
+        await apiFetch(`/api/links/${link.id}`, { method: "DELETE" });
+        state.links = state.links.filter((item) => item.id !== link.id);
+        renderLinks();
+        showToast(`Removed ${link.title}`);
+      } catch (err) {
+        showToast(err.message, "error");
+        delBtn.disabled = false;
+      }
+    });
 
-      const anchor = createEl("a", "link-anchor");
-      anchor.href = link.url;
-      anchor.target = "_blank";
-      anchor.rel = "noopener noreferrer";
-      anchor.appendChild(createEl("span", "link-title", link.title));
-      anchor.appendChild(createEl("span", "link-host mono", extractHostname(link.url)));
-
-      const delBtn = createEl("button", "btn btn-icon link-delete", "×");
-      delBtn.type = "button";
-      delBtn.setAttribute("aria-label", `Delete ${link.title}`);
-      delBtn.title = `Remove ${link.title}`;
-      delBtn.addEventListener("click", async () => {
-        delBtn.disabled = true;
-        try {
-          await apiFetch(`/api/links/${link.id}`, { method: "DELETE" });
-          state.links = state.links.filter((item) => item.id !== link.id);
-          renderLinks();
-          showToast(`Removed ${link.title}`);
-        } catch (err) {
-          showToast(err.message, "error");
-          delBtn.disabled = false;
-        }
-      });
-
-      row.appendChild(anchor);
-      row.appendChild(delBtn);
-      itemsWrap.appendChild(row);
-    }
-
-    groupEl.appendChild(itemsWrap);
-    els.linksList.appendChild(groupEl);
+    tile.appendChild(anchor);
+    tile.appendChild(delBtn);
+    els.linksList.appendChild(tile);
   }
 }
 

@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=4">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -99,6 +99,11 @@
       </form>
     </section>
 
+    <!-- Quick Launch Tiles -->
+    <section class="section-links" aria-label="Quick Launch links">
+      <div class="links-list" id="links-list" aria-live="polite"></div>
+    </section>
+
     <!-- Fleet Telemetry -->
     <section class="section-fleet" aria-labelledby="fleet-heading">
       <div class="section-header">
@@ -178,13 +183,13 @@
       <div class="drops-list" id="drops-list" aria-live="polite"></div>
     </section>
 
-    <!-- Quick Launch -->
-    <aside class="section-links" aria-labelledby="links-heading">
-      <div class="section-header">
+    <!-- Quick Launch Manager -->
+    <section class="section-links-manager" aria-labelledby="links-heading">
+      <div class="section-header section-header-compact">
         <h2 id="links-heading" class="section-title">Quick Launch</h2>
         <button
           type="button"
-          class="btn btn-secondary btn-compact"
+          class="btn btn-secondary btn-compact btn-add-link"
           id="toggle-link-form"
           aria-expanded="false"
           aria-controls="link-form"
@@ -194,32 +199,32 @@
       </div>
 
       <form class="card link-form" id="link-form" hidden autocomplete="off">
-        <div class="field-group">
-          <label class="field-label" for="link-title">Title</label>
-          <input
-            id="link-title"
-            name="title"
-            type="text"
-            class="input"
-            placeholder="e.g. GitHub"
-            maxlength="80"
-            required
-          >
-        </div>
+        <div class="link-form-grid">
+          <div class="field-group">
+            <label class="field-label" for="link-title">Title</label>
+            <input
+              id="link-title"
+              name="title"
+              type="text"
+              class="input"
+              placeholder="e.g. GitHub"
+              maxlength="80"
+              required
+            >
+          </div>
 
-        <div class="field-group">
-          <label class="field-label" for="link-url">URL</label>
-          <input
-            id="link-url"
-            name="url"
-            type="url"
-            class="input mono"
-            placeholder="https://example.com"
-            required
-          >
-        </div>
+          <div class="field-group">
+            <label class="field-label" for="link-url">URL</label>
+            <input
+              id="link-url"
+              name="url"
+              type="url"
+              class="input mono"
+              placeholder="https://example.com"
+              required
+            >
+          </div>
 
-        <div class="link-form-row">
           <div class="field-group">
             <label class="field-label" for="link-category">Category</label>
             <input
@@ -247,17 +252,15 @@
         </div>
 
         <div class="link-form-actions">
-          <button type="button" class="btn btn-secondary" id="cancel-link-form">Cancel</button>
-          <button type="submit" class="btn btn-primary">Add Bookmark</button>
+          <button type="button" class="btn btn-secondary btn-compact" id="cancel-link-form">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-compact">Add Bookmark</button>
         </div>
       </form>
-
-      <div class="links-list" id="links-list" aria-live="polite"></div>
-    </aside>
+    </section>
   </main>
 
   <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/app.js" defer></script>
+  <script src="/app.js?v=4" defer></script>
 </body>
 </html>
