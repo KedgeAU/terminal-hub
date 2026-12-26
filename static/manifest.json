@@ -1,0 +1,20 @@
+{
+  "name": "Terminal Hub",
+  "short_name": "Terminal Hub",
+  "description": "Personal cross-device fleet telemetry, command drop scratchpad, and quick-launch hub.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1a1b26",
+  "theme_color": "#1a1b26",
+  "categories": ["utilities", "developer", "productivity"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
