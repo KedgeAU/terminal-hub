@@ -1,10 +1,10 @@
 # Terminal Hub
 
-A zero-build-step personal cross-device Progressive Web App (PWA) designed to run on a **Mac mini M4** and install cleanly across **Pixel**, **Surface Pro 11**, and **Mac mini** over **Tailscale**.
+A zero-build-step cross-device Progressive Web App (PWA) designed to run on a **macOS** (or Linux) host and install cleanly across **Android**, **Windows**, and **macOS** devices over **Tailscale** or LAN.
 
 ## Features
 
-- **Fleet Telemetry (`/api/fleet`)**: Server-side proxy polling both Mac mini and Surface Pro stats agents in parallel with a strict `2.5s` timeout. Never crashes if a host is offline or unconfigured.
+- **Fleet Telemetry (`/api/fleet`)**: Server-side proxy polling configured macOS and Windows stats agents in parallel with a strict `2.5s` timeout. Never crashes if a host is offline or unconfigured.
 - **Command Drops (`/api/drops`)**: SQLite-backed cross-device scratchpad for commands, snippets, and notes with tagging, search, pinning, inline editing, and one-tap copy.
 - **Quick Launch (`/api/links`)**: SQLite-backed customizable bookmarks (seeded with GitHub and Tailscale Admin on first run only).
 - **Tokyo Storm UI**: Crisp dark theme with strict 4px spacing scale, 1px borders, tabular monospace metrics, responsive 4/8/12-column grid, and `44×44px` touch targets. Full tokens live in [`DESIGN.md`](DESIGN.md).
@@ -28,7 +28,7 @@ terminal-hub/
     └── icon.svg
 ```
 
-## Quick Start (Mac mini M4)
+## Quick Start (macOS / Linux)
 
 ### 1. Create and activate a Python virtual environment
 
@@ -74,17 +74,17 @@ Open `http://127.0.0.1:8080` locally.
 
 ## Installing as a PWA over Tailscale
 
-Browsers require **HTTPS** (or `localhost`) to install a PWA and enable the Clipboard API across devices. The cleanest approach on your Mac mini is **Tailscale Serve**, which provides automatic TLS certificates for your tailnet:
+Browsers require **HTTPS** (or `localhost`) to install a PWA and enable the Clipboard API across devices. The cleanest approach on the host machine is **Tailscale Serve**, which provides automatic TLS certificates for your tailnet:
 
 ```bash
 tailscale serve --bg 8080
 ```
 
-Then visit `https://<macmini-hostname>.<tailnet>.ts.net` from each device:
+Then visit `https://<host>.<tailnet>.ts.net` from each device:
 
-- **Pixel (Chrome)**: Menu → **Add to Home screen** / **Install app** (or tap the **Install** button in the top bar).
-- **Surface Pro 11 (Edge / Chrome)**: Address bar install icon → **Install Terminal Hub**.
-- **Mac mini (Safari / Chrome)**: File → **Add to Dock** (Safari) or address bar install icon (Chrome).
+- **Android (Chrome)**: Menu → **Add to Home screen** / **Install app** (or tap the **Install** button in the top bar).
+- **Windows (Edge / Chrome)**: Address bar install icon → **Install Terminal Hub**.
+- **macOS (Safari / Chrome)**: File → **Add to Dock** (Safari) or address bar install icon (Chrome).
 
 ## Expected Stats Agent Response (`GET /stats`)
 
@@ -92,7 +92,7 @@ Then visit `https://<macmini-hostname>.<tailnet>.ts.net` from each device:
 
 ```json
 {
-  "hostname": "macmini",
+  "hostname": "workstation",
   "os": "macOS 15.3 (arm64)",
   "uptime": "4d 11h 22m",
   "cpu_percent": 12.4,
@@ -108,7 +108,7 @@ Numeric `uptime_seconds` and byte-based RAM fields (`ram_used_bytes` / `ram_tota
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/health` | Health check |
-| `GET` | `/api/fleet` | Proxy Mac & Surface agents (`2.5s` timeout) |
+| `GET` | `/api/fleet` | Proxy configured host telemetry agents (`2.5s` timeout) |
 | `GET` | `/api/drops` | List drops (`?tag=`, `?q=`) |
 | `POST` | `/api/drops` | Create drop (`text`, `tag`, `pinned`) |
 | `PATCH` | `/api/drops/{id}` | Update drop (`text`, `tag`, `pinned`) |
