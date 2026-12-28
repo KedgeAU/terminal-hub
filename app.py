@@ -3,6 +3,7 @@
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import asyncio
+import math
 import os
 from pathlib import Path
 import sqlite3
@@ -195,7 +196,8 @@ def _to_float(value: Any) -> Optional[float]:
     if value is None or isinstance(value, bool):
         return None
     try:
-        return float(value)
+        parsed = float(value)
+        return parsed if math.isfinite(parsed) else None
     except (TypeError, ValueError):
         return None
 
@@ -283,6 +285,52 @@ def _extract_ram_gb(payload: Dict[str, Any]) -> tuple:
     )
 
 
+def _extract_temps(payload: Dict[str, Any]) -> tuple:
+    """Extract optional CPU/GPU temperatures in °C across flat or nested stats schemas."""
+    cpu_raw = payload.get("cpuTempC")
+    if cpu_raw is None:
+        cpu_raw = payload.get("cpu_temp_c")
+    if cpu_raw is None and isinstance(payload.get("cpu"), dict):
+        cpu_obj = payload["cpu"]
+        cpu_raw = (
+            cpu_obj.get("tempC")
+            if cpu_obj.get("tempC") is not None
+            else cpu_obj.get("temp_c")
+        )
+    if cpu_raw is None and isinstance(payload.get("temps"), dict):
+        temps_obj = payload["temps"]
+        cpu_raw = (
+            temps_obj.get("cpu")
+            if temps_obj.get("cpu") is not None
+            else temps_obj.get("cpu_c")
+        )
+
+    gpu_raw = payload.get("gpuTempC")
+    if gpu_raw is None:
+        gpu_raw = payload.get("gpu_temp_c")
+    if gpu_raw is None and isinstance(payload.get("gpu"), dict):
+        gpu_obj = payload["gpu"]
+        gpu_raw = (
+            gpu_obj.get("tempC")
+            if gpu_obj.get("tempC") is not None
+            else gpu_obj.get("temp_c")
+        )
+    if gpu_raw is None and isinstance(payload.get("temps"), dict):
+        temps_obj = payload["temps"]
+        gpu_raw = (
+            temps_obj.get("gpu")
+            if temps_obj.get("gpu") is not None
+            else temps_obj.get("gpu_c")
+        )
+
+    cpu_temp = _to_float(cpu_raw)
+    gpu_temp = _to_float(gpu_raw)
+    return (
+        round(cpu_temp, 1) if cpu_temp is not None else None,
+        round(gpu_temp, 1) if gpu_temp is not None else None,
+    )
+
+
 def _is_placeholder_url(url: str) -> bool:
     if not url:
         return True
@@ -312,6 +360,8 @@ async def _poll_agent(
         "ram_used_gb": None,
         "ram_total_gb": None,
         "ram_percent": None,
+        "cpuTempC": None,
+        "gpuTempC": None,
         "error": None,
     }
 
@@ -348,6 +398,7 @@ async def _poll_agent(
         cpu_percent = _to_float(cpu_raw)
 
         ram_used_gb, ram_total_gb, ram_percent = _extract_ram_gb(payload)
+        cpu_temp_c, gpu_temp_c = _extract_temps(payload)
 
         sys_info = payload.get("system") if isinstance(payload.get("system"), dict) else {}
 
@@ -375,6 +426,8 @@ async def _poll_agent(
                 "ram_used_gb": ram_used_gb,
                 "ram_total_gb": ram_total_gb,
                 "ram_percent": ram_percent,
+                "cpuTempC": cpu_temp_c,
+                "gpuTempC": gpu_temp_c,
                 "error": None,
             }
         )

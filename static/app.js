@@ -165,6 +165,20 @@ function thresholdClass(percent) {
   return "";
 }
 
+function tempThresholdClass(tempC) {
+  if (tempC === null || tempC === undefined || Number.isNaN(Number(tempC))) {
+    return "temp-empty";
+  }
+  const value = Number(tempC);
+  if (value > 80) return "temp-hot";
+  if (value >= 60) return "temp-warm";
+  return "temp-cool";
+}
+
+function formatTempC(tempC) {
+  return `${Number(tempC).toFixed(1)}°C`;
+}
+
 async function copyText(text) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     try {
@@ -240,6 +254,39 @@ function buildMeter(label, valueText, percent) {
 
   row.appendChild(header);
   row.appendChild(track);
+  return row;
+}
+
+function buildTempRow(cpuTempC, gpuTempC) {
+  const row = createEl("div", "metric-row metric-row-temp");
+  const header = createEl("div", "metric-header");
+  header.appendChild(createEl("span", "metric-label", "TEMP"));
+
+  const hasCpu = cpuTempC !== null && cpuTempC !== undefined && !Number.isNaN(Number(cpuTempC));
+  const hasGpu = gpuTempC !== null && gpuTempC !== undefined && !Number.isNaN(Number(gpuTempC));
+
+  const valueWrap = createEl("span", "metric-value mono temp-readout");
+
+  if (!hasCpu && !hasGpu) {
+    valueWrap.appendChild(createEl("span", "temp-empty", "—"));
+  } else if (hasCpu && !hasGpu) {
+    valueWrap.appendChild(createEl("span", tempThresholdClass(cpuTempC), formatTempC(cpuTempC)));
+  } else if (!hasCpu && hasGpu) {
+    const gpuWrap = createEl("span");
+    gpuWrap.appendChild(createEl("span", "temp-sublabel", "GPU"));
+    gpuWrap.appendChild(createEl("span", tempThresholdClass(gpuTempC), formatTempC(gpuTempC)));
+    valueWrap.appendChild(gpuWrap);
+  } else {
+    valueWrap.appendChild(createEl("span", tempThresholdClass(cpuTempC), formatTempC(cpuTempC)));
+    valueWrap.appendChild(createEl("span", "temp-sep", "·"));
+    const gpuWrap = createEl("span");
+    gpuWrap.appendChild(createEl("span", "temp-sublabel", "GPU"));
+    gpuWrap.appendChild(createEl("span", tempThresholdClass(gpuTempC), formatTempC(gpuTempC)));
+    valueWrap.appendChild(gpuWrap);
+  }
+
+  header.appendChild(valueWrap);
+  row.appendChild(header);
   return row;
 }
 
@@ -331,6 +378,7 @@ function renderFleet(data) {
         ramVal = `${host.ram_percent.toFixed(1)}%`;
       }
       metrics.appendChild(buildMeter("Memory", ramVal, host.ram_percent));
+      metrics.appendChild(buildTempRow(host.cpuTempC, host.gpuTempC));
 
       card.appendChild(metrics);
     } else {

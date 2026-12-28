@@ -730,6 +730,46 @@ body {
   background-color: var(--status-error);
 }
 
+.metric-row-temp {
+  padding-top: var(--space-2);
+  border-top: 1px solid rgba(65, 72, 104, 0.55);
+}
+
+.temp-readout {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  font-weight: 500;
+}
+
+.temp-sep {
+  color: var(--text-muted);
+}
+
+.temp-sublabel {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+  margin-right: var(--space-1);
+}
+
+.temp-cool {
+  color: var(--status-healthy);
+}
+
+.temp-warm {
+  color: var(--status-warn);
+}
+
+.temp-hot {
+  color: var(--status-error);
+}
+
+.temp-empty {
+  color: var(--text-muted);
+}
+
 .fleet-offline-note {
   padding: var(--space-3);
   border-radius: var(--radius-sm);
