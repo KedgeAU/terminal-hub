@@ -9,6 +9,9 @@ const state = {
   activeTag: "",
   searchQuery: "",
   editingDropId: null,
+  reorderingLinks: false,
+  draggedLinkId: null,
+  reorderRequestSeq: 0,
   deferredInstallPrompt: null,
   pollTimer: null,
 };
@@ -39,6 +42,9 @@ const els = {
   linkUrl: document.getElementById("link-url"),
   linkCategory: document.getElementById("link-category"),
   linkOrder: document.getElementById("link-order"),
+  linksToolbar: document.getElementById("links-toolbar"),
+  linksReorderHint: document.getElementById("links-reorder-hint"),
+  toggleReorderLinks: document.getElementById("toggle-reorder-links"),
   linksList: document.getElementById("links-list"),
   toastRegion: document.getElementById("toast-region"),
 };
@@ -668,7 +674,91 @@ async function loadDrops() {
 // Quick Launch Bookmarks CRUD & Rendering
 // ---------------------------------------------------------------------------
 
-function renderLinks() {
+function clearLinkDropIndicators() {
+  for (const el of els.linksList.querySelectorAll(".link-tile")) {
+    el.classList.remove("drop-before", "drop-after");
+  }
+}
+
+function updateReorderToolbar() {
+  const canReorder = state.links.length > 1;
+  if (!canReorder && state.reorderingLinks) {
+    state.reorderingLinks = false;
+  }
+  if (els.linksToolbar) {
+    els.linksToolbar.hidden = !canReorder;
+  }
+  if (els.linksReorderHint) {
+    els.linksReorderHint.hidden = !state.reorderingLinks;
+  }
+  if (els.toggleReorderLinks) {
+    els.toggleReorderLinks.textContent = state.reorderingLinks ? "Done" : "Reorder";
+    els.toggleReorderLinks.setAttribute("aria-pressed", String(state.reorderingLinks));
+    els.toggleReorderLinks.classList.toggle("active", state.reorderingLinks);
+  }
+  els.linksList.classList.toggle("is-reordering", state.reorderingLinks);
+}
+
+async function persistLinkOrder(nextLinks, previousLinks, focusTarget = null) {
+  state.links = nextLinks;
+  renderLinks(focusTarget);
+
+  const requestSeq = ++state.reorderRequestSeq;
+  const ids = nextLinks.map((item) => item.id);
+
+  try {
+    const saved = await apiFetch("/api/links/reorder", {
+      method: "PUT",
+      body: JSON.stringify({ ids }),
+    });
+    if (requestSeq === state.reorderRequestSeq && Array.isArray(saved)) {
+      state.links = saved;
+      renderLinks(focusTarget);
+    }
+  } catch (err) {
+    if (requestSeq === state.reorderRequestSeq) {
+      state.links = previousLinks;
+      renderLinks();
+      showToast(err.message || "Failed to save link order", "error");
+    }
+  }
+}
+
+function moveLinkByOffset(linkId, delta, direction) {
+  const index = state.links.findIndex((item) => item.id === linkId);
+  if (index === -1) return;
+  const targetIndex = index + delta;
+  if (targetIndex < 0 || targetIndex >= state.links.length) return;
+
+  const previousLinks = [...state.links];
+  const nextLinks = [...state.links];
+  const [moved] = nextLinks.splice(index, 1);
+  nextLinks.splice(targetIndex, 0, moved);
+
+  persistLinkOrder(nextLinks, previousLinks, { linkId, direction });
+}
+
+function moveLinkRelative(draggedId, targetId, position) {
+  if (draggedId === targetId) return;
+  const fromIndex = state.links.findIndex((item) => item.id === draggedId);
+  const targetIndex = state.links.findIndex((item) => item.id === targetId);
+  if (fromIndex === -1 || targetIndex === -1) return;
+
+  const previousLinks = [...state.links];
+  const nextLinks = [...state.links];
+  const [moved] = nextLinks.splice(fromIndex, 1);
+  const adjustedTargetIndex = nextLinks.findIndex((item) => item.id === targetId);
+  const insertAt = position === "after" ? adjustedTargetIndex + 1 : adjustedTargetIndex;
+  nextLinks.splice(insertAt, 0, moved);
+
+  const unchanged = nextLinks.every((item, idx) => item.id === previousLinks[idx].id);
+  if (unchanged) return;
+
+  persistLinkOrder(nextLinks, previousLinks);
+}
+
+function renderLinks(focusTarget = null) {
+  updateReorderToolbar();
   els.linksList.replaceChildren();
 
   if (state.links.length === 0) {
@@ -678,36 +768,153 @@ function renderLinks() {
     return;
   }
 
-  for (const link of state.links) {
+  let buttonToFocus = null;
+
+  state.links.forEach((link, index) => {
     const tile = createEl("div", "link-tile");
+    tile.dataset.linkId = String(link.id);
+    tile.draggable = state.links.length > 1;
+
+    if (state.reorderingLinks) {
+      const grip = createEl("span", "link-drag-grip mono", "⋮⋮");
+      grip.setAttribute("aria-hidden", "true");
+      tile.appendChild(grip);
+    }
 
     const anchor = createEl("a", "link-tile-anchor");
     anchor.href = link.url;
     anchor.target = "_blank";
     anchor.rel = "noopener noreferrer";
+    anchor.draggable = false;
     anchor.appendChild(createEl("span", "link-title", link.title));
     anchor.appendChild(createEl("span", "link-host mono", extractHostname(link.url)));
 
-    const delBtn = createEl("button", "link-tile-delete", "×");
-    delBtn.type = "button";
-    delBtn.setAttribute("aria-label", `Delete ${link.title}`);
-    delBtn.title = `Remove ${link.title}`;
-    delBtn.addEventListener("click", async () => {
-      delBtn.disabled = true;
-      try {
-        await apiFetch(`/api/links/${link.id}`, { method: "DELETE" });
-        state.links = state.links.filter((item) => item.id !== link.id);
-        renderLinks();
-        showToast(`Removed ${link.title}`);
-      } catch (err) {
-        showToast(err.message, "error");
-        delBtn.disabled = false;
+    if (state.reorderingLinks) {
+      anchor.addEventListener("click", (event) => {
+        event.preventDefault();
+      });
+    }
+
+    tile.appendChild(anchor);
+
+    if (state.reorderingLinks) {
+      const controls = createEl("div", "link-reorder-controls");
+
+      const prevBtn = createEl("button", "link-move-btn", "←");
+      prevBtn.type = "button";
+      prevBtn.disabled = index === 0;
+      prevBtn.setAttribute("aria-label", `Move ${link.title} earlier`);
+      prevBtn.title = "Move earlier";
+      prevBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        moveLinkByOffset(link.id, -1, "prev");
+      });
+
+      const nextBtn = createEl("button", "link-move-btn", "→");
+      nextBtn.type = "button";
+      nextBtn.disabled = index === state.links.length - 1;
+      nextBtn.setAttribute("aria-label", `Move ${link.title} later`);
+      nextBtn.title = "Move later";
+      nextBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        moveLinkByOffset(link.id, 1, "next");
+      });
+
+      if (focusTarget && focusTarget.linkId === link.id) {
+        if (focusTarget.direction === "prev" && !prevBtn.disabled) {
+          buttonToFocus = prevBtn;
+        } else if (focusTarget.direction === "next" && !nextBtn.disabled) {
+          buttonToFocus = nextBtn;
+        } else if (!prevBtn.disabled) {
+          buttonToFocus = prevBtn;
+        } else if (!nextBtn.disabled) {
+          buttonToFocus = nextBtn;
+        }
+      }
+
+      controls.appendChild(prevBtn);
+      controls.appendChild(nextBtn);
+      tile.appendChild(controls);
+    } else {
+      const delBtn = createEl("button", "link-tile-delete", "×");
+      delBtn.type = "button";
+      delBtn.setAttribute("aria-label", `Delete ${link.title}`);
+      delBtn.title = `Remove ${link.title}`;
+      delBtn.addEventListener("click", async () => {
+        delBtn.disabled = true;
+        try {
+          await apiFetch(`/api/links/${link.id}`, { method: "DELETE" });
+          state.links = state.links.filter((item) => item.id !== link.id);
+          renderLinks();
+          showToast(`Removed ${link.title}`);
+        } catch (err) {
+          showToast(err.message, "error");
+          delBtn.disabled = false;
+        }
+      });
+
+      tile.appendChild(delBtn);
+    }
+
+    // Desktop drag-and-drop reordering
+    tile.addEventListener("dragstart", (event) => {
+      if (event.target instanceof HTMLElement && event.target.closest("button")) {
+        event.preventDefault();
+        return;
+      }
+      state.draggedLinkId = link.id;
+      tile.classList.add("is-dragging");
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", String(link.id));
       }
     });
 
-    tile.appendChild(anchor);
-    tile.appendChild(delBtn);
+    tile.addEventListener("dragover", (event) => {
+      if (state.draggedLinkId === null || state.draggedLinkId === link.id) {
+        return;
+      }
+      event.preventDefault();
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = "move";
+      }
+      const rect = tile.getBoundingClientRect();
+      const isAfter = event.clientX > rect.left + rect.width / 2;
+      clearLinkDropIndicators();
+      tile.classList.add(isAfter ? "drop-after" : "drop-before");
+    });
+
+    tile.addEventListener("dragleave", (event) => {
+      if (!tile.contains(event.relatedTarget)) {
+        tile.classList.remove("drop-before", "drop-after");
+      }
+    });
+
+    tile.addEventListener("drop", (event) => {
+      event.preventDefault();
+      const draggedId =
+        state.draggedLinkId !== null
+          ? state.draggedLinkId
+          : Number.parseInt(event.dataTransfer?.getData("text/plain") || "", 10);
+      const isAfter = tile.classList.contains("drop-after");
+      clearLinkDropIndicators();
+      state.draggedLinkId = null;
+      if (!Number.isNaN(draggedId) && draggedId !== link.id) {
+        moveLinkRelative(draggedId, link.id, isAfter ? "after" : "before");
+      }
+    });
+
+    tile.addEventListener("dragend", () => {
+      state.draggedLinkId = null;
+      tile.classList.remove("is-dragging");
+      clearLinkDropIndicators();
+    });
+
     els.linksList.appendChild(tile);
+  });
+
+  if (buttonToFocus) {
+    buttonToFocus.focus();
   }
 }
 
@@ -780,6 +987,13 @@ function setLinkFormOpen(isOpen) {
 els.toggleLinkForm.addEventListener("click", () => {
   setLinkFormOpen(els.linkForm.hidden);
 });
+
+if (els.toggleReorderLinks) {
+  els.toggleReorderLinks.addEventListener("click", () => {
+    state.reorderingLinks = !state.reorderingLinks;
+    renderLinks();
+  });
+}
 
 els.cancelLinkForm.addEventListener("click", () => {
   els.linkForm.reset();

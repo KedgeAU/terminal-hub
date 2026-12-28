@@ -76,10 +76,27 @@ def init_db() -> None:
                 category TEXT NOT NULL DEFAULT 'General',
                 sort_order INTEGER NOT NULL DEFAULT 0
             );
-
-            CREATE INDEX IF NOT EXISTS idx_links_sort
-                ON links (sort_order ASC, id ASC);
             """
+        )
+
+        # Safe startup migration for older databases lacking sort_order
+        link_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(links)").fetchall()
+        }
+        if "sort_order" not in link_columns:
+            conn.execute(
+                "ALTER TABLE links ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0"
+            )
+            existing_rows = conn.execute(
+                "SELECT id FROM links ORDER BY id ASC"
+            ).fetchall()
+            conn.executemany(
+                "UPDATE links SET sort_order = ? WHERE id = ?",
+                [(idx, r["id"]) for idx, r in enumerate(existing_rows, start=1)],
+            )
+
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_links_sort ON links (sort_order ASC, id ASC)"
         )
 
         row = conn.execute("SELECT COUNT(*) AS count FROM links").fetchone()
@@ -185,6 +202,19 @@ class LinkCreate(BaseModel):
     def validate_category(cls, value: str) -> str:
         cleaned = value.strip()
         return cleaned if cleaned else "General"
+
+
+class LinkReorder(BaseModel):
+    ids: List[int] = Field(..., min_length=1)
+
+    @field_validator("ids")
+    @classmethod
+    def validate_ids(cls, value: List[int]) -> List[int]:
+        if any(item <= 0 for item in value):
+            raise ValueError("Link IDs must be positive integers.")
+        if len(set(value)) != len(value):
+            raise ValueError("Link IDs must not contain duplicates.")
+        return value
 
 
 # ---------------------------------------------------------------------------
@@ -596,7 +626,7 @@ async def create_link(payload: LinkCreate) -> Dict[str, Any]:
             max_row = conn.execute(
                 "SELECT COALESCE(MAX(sort_order), 0) AS max_order FROM links"
             ).fetchone()
-            sort_order = int(max_row["max_order"]) + 10
+            sort_order = int(max_row["max_order"]) + 1
 
         cursor = conn.execute(
             "INSERT INTO links (title, url, category, sort_order) VALUES (?, ?, ?, ?)",
@@ -607,6 +637,39 @@ async def create_link(payload: LinkCreate) -> Dict[str, Any]:
             (cursor.lastrowid,),
         ).fetchone()
     return _row_to_link(row)
+
+
+@app.put("/api/links/reorder")
+async def reorder_links(payload: LinkReorder) -> List[Dict[str, Any]]:
+    with get_db_connection() as conn:
+        existing_rows = conn.execute(
+            "SELECT id FROM links ORDER BY sort_order ASC, id ASC"
+        ).fetchall()
+        existing_ids = [row["id"] for row in existing_rows]
+        existing_set = set(existing_ids)
+
+        unknown_ids = [link_id for link_id in payload.ids if link_id not in existing_set]
+        if unknown_ids:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unknown link ID(s): {', '.join(str(i) for i in unknown_ids)}",
+            )
+
+        # Preserve any concurrently added links not in the submitted list at the end
+        provided_set = set(payload.ids)
+        final_order = list(payload.ids) + [
+            link_id for link_id in existing_ids if link_id not in provided_set
+        ]
+
+        conn.executemany(
+            "UPDATE links SET sort_order = ? WHERE id = ?",
+            [(index, link_id) for index, link_id in enumerate(final_order, start=1)],
+        )
+
+        rows = conn.execute(
+            "SELECT id, title, url, category, sort_order FROM links ORDER BY sort_order ASC, id ASC"
+        ).fetchall()
+    return [_row_to_link(row) for row in rows]
 
 
 @app.delete("/api/links/{link_id}")

@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=5">
+  <link rel="stylesheet" href="/styles.css?v=6">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -101,6 +101,17 @@
 
     <!-- Quick Launch Tiles -->
     <section class="section-links" aria-label="Quick Launch links">
+      <div class="links-toolbar" id="links-toolbar" hidden>
+        <span class="links-reorder-hint mono" id="links-reorder-hint" hidden>Drag tiles or use ← → to reorder</span>
+        <button
+          type="button"
+          class="btn btn-secondary btn-compact btn-reorder-links"
+          id="toggle-reorder-links"
+          aria-pressed="false"
+        >
+          Reorder
+        </button>
+      </div>
       <div class="links-list" id="links-list" aria-live="polite"></div>
     </section>
 
@@ -261,6 +272,6 @@
 
   <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/app.js?v=5" defer></script>
+  <script src="/app.js?v=6" defer></script>
 </body>
 </html>
