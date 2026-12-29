@@ -357,21 +357,23 @@ function buildPixelCard(host) {
     )
   );
 
+  const freshness = host.freshness || "standby";
   let pillClass = "offline";
   let dotClass = "error";
   let pillLabel = "Offline";
-  if (host.online) {
+
+  if (freshness === "fresh" || host.online) {
     pillClass = "online";
     dotClass = "online";
-    pillLabel = host.latency_ms !== null ? `Online · ${host.latency_ms}ms` : "Online";
-  } else if (host.tailscale_reachable) {
-    pillClass = host.stale ? "stale" : "reachable";
-    dotClass = host.stale ? "warn" : "cyan";
-    pillLabel = host.stale ? "Tailscale · Stale" : "Tailscale Online";
-  } else if (host.stale) {
+    pillLabel = "Online";
+  } else if (freshness === "stale") {
     pillClass = "stale";
     dotClass = "warn";
-    pillLabel = "Stale Cache";
+    pillLabel = host.freshness_label || "Stale";
+  } else if (host.tailscale_reachable) {
+    pillClass = "reachable";
+    dotClass = "cyan";
+    pillLabel = "Standby";
   }
 
   const statePill = createEl("div", `fleet-state mono ${pillClass}`);
@@ -382,28 +384,25 @@ function buildPixelCard(host) {
   top.appendChild(statePill);
   card.appendChild(top);
 
+  const hasTelemetry = freshness === "fresh" || freshness === "stale";
+
   const metaGrid = createEl("div", "fleet-meta-grid");
+  const osItem = createEl("div", "meta-item");
+  osItem.appendChild(createEl("span", "meta-label", "OS"));
+  osItem.appendChild(createEl("span", "meta-value mono", host.os || "Android"));
 
-  const tsItem = createEl("div", "meta-item");
-  tsItem.appendChild(createEl("span", "meta-label", "Tailscale"));
-  tsItem.appendChild(
-    createEl("span", "meta-value mono", host.tailscale_status || (host.online ? "Reachable" : "Unknown"))
-  );
-
-  const powerItem = createEl("div", "meta-item");
-  powerItem.appendChild(createEl("span", "meta-label", "Power"));
-  const powerValWrap = createEl("span", "meta-value mono");
-  if (host.battery_charging === true) {
-    powerValWrap.appendChild(createEl("span", "charging-badge", "⚡ Charging"));
-  } else if (host.battery_status) {
-    powerValWrap.textContent = host.battery_status;
+  const secondItem = createEl("div", "meta-item");
+  if (hasTelemetry && host.uptime) {
+    secondItem.appendChild(createEl("span", "meta-label", "Uptime"));
+    secondItem.appendChild(createEl("span", "meta-value mono", host.uptime));
   } else {
-    powerValWrap.textContent = host.online ? "On Battery" : "—";
+    secondItem.appendChild(createEl("span", "meta-label", "Tailscale"));
+    secondItem.appendChild(
+      createEl("span", "meta-value mono", host.tailscale_status || "Unknown")
+    );
   }
-  powerItem.appendChild(powerValWrap);
-
-  metaGrid.appendChild(tsItem);
-  metaGrid.appendChild(powerItem);
+  metaGrid.appendChild(osItem);
+  metaGrid.appendChild(secondItem);
   card.appendChild(metaGrid);
 
   const hasBattery =
@@ -411,10 +410,17 @@ function buildPixelCard(host) {
     host.battery_percent !== undefined &&
     !Number.isNaN(Number(host.battery_percent));
 
-  if (hasBattery || host.online) {
+  if (hasTelemetry || hasBattery) {
     const metrics = createEl("div", "metrics-stack");
+
+    const batSuffix =
+      host.battery_charging === true
+        ? " · ⚡ Charging"
+        : host.battery_status
+        ? ` · ${host.battery_status}`
+        : "";
     const batLabel = hasBattery
-      ? `${Math.round(Number(host.battery_percent))}%${host.battery_charging ? " · Charging" : ""}`
+      ? `${Math.round(Number(host.battery_percent))}%${batSuffix}`
       : "—";
     metrics.appendChild(
       buildMeter(
@@ -438,31 +444,30 @@ function buildPixelCard(host) {
       host.battery_temp_c !== null && host.battery_temp_c !== undefined
         ? host.battery_temp_c
         : host.cpuTempC;
-    if (tempToDisplay !== null && tempToDisplay !== undefined) {
-      metrics.appendChild(buildTempRow(tempToDisplay, null));
-    }
+    metrics.appendChild(buildTempRow(tempToDisplay, null));
 
     card.appendChild(metrics);
-    if (!host.online && host.stale && host.stale_at) {
-      card.appendChild(
-        createEl("div", "fleet-offline-note mono", `Cached ${formatDropDate(host.stale_at)}`)
-      );
+
+    const footerParts = [];
+    if (host.freshness_label) footerParts.push(host.freshness_label);
+    if (host.tailscale_status && host.tailscale_status !== "Unknown") {
+      footerParts.push(`Tailscale ${host.tailscale_status}`);
+    }
+    if (footerParts.length > 0) {
+      card.appendChild(createEl("div", "fleet-offline-note mono", footerParts.join(" · ")));
     }
   } else {
     const standby = createEl("div", "pixel-standby-summary");
     const row = createEl("div", "pixel-standby-row");
     row.appendChild(createEl("span", "metric-label", "Battery"));
-    row.appendChild(createEl("span", "metric-value mono", "Agent Standby"));
+    row.appendChild(createEl("span", "metric-value mono", "Awaiting push"));
     standby.appendChild(row);
 
-    let noteText = "RigPulse mobile agent offline.";
-    if (host.tailscale_reachable) {
-      noteText = "Reachable on Tailscale · RigPulse mobile agent idle.";
-    } else if (host.tailscale_last_seen) {
-      noteText = `Last seen ${formatDropDate(host.tailscale_last_seen)}.`;
-    } else if (host.error) {
-      noteText = `Status: ${host.error}.`;
-    }
+    const noteText = host.tailscale_reachable
+      ? "Reachable on Tailscale · Enable Terminal Hub push in RigPulse Android."
+      : host.tailscale_last_seen
+      ? `Last seen ${formatDropDate(host.tailscale_last_seen)}.`
+      : "Awaiting first telemetry push from RigPulse Android.";
     standby.appendChild(createEl("div", "pixel-standby-note mono", noteText));
     card.appendChild(standby);
   }

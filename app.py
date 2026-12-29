@@ -8,6 +8,7 @@ import math
 import os
 from pathlib import Path
 import platform
+import secrets
 import shutil
 import sqlite3
 import ssl
@@ -17,7 +18,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 import httpx
@@ -39,6 +40,8 @@ PIXEL_AGENT_URL = os.getenv(
     "PIXEL_AGENT_URL", "http://<pixel-tailscale-ip>:8765/stats"
 ).strip()
 PIXEL_TAILSCALE_HOST = os.getenv("PIXEL_TAILSCALE_HOST", "pixel").strip().lower()
+PIXEL_PUSH_TOKEN = os.getenv("PIXEL_PUSH_TOKEN", "").strip()
+PIXEL_FRESH_SECONDS = int(os.getenv("PIXEL_FRESH_SECONDS", "1800"))
 OPENXBL_API_KEY = os.getenv("OPENXBL_API_KEY", "").strip()
 OPENXBL_BASE_URL = os.getenv("OPENXBL_BASE_URL", "https://xbl.io/api/v2").strip().rstrip("/")
 DB_PATH_RAW = os.getenv("DB_PATH", "data/terminal_hub.db").strip()
@@ -107,6 +110,18 @@ def init_db() -> None:
                 host_id TEXT PRIMARY KEY,
                 payload TEXT NOT NULL,
                 fetched_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS pixel_telemetry (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                battery_pct REAL,
+                charging INTEGER,
+                temp_c REAL,
+                ram_used_gb REAL,
+                ram_total_gb REAL,
+                uptime_s INTEGER,
+                os_version TEXT,
+                updated_at TEXT NOT NULL
             );
             """
         )
@@ -247,6 +262,24 @@ class LinkReorder(BaseModel):
         if len(set(value)) != len(value):
             raise ValueError("Link IDs must not contain duplicates.")
         return value
+
+
+class PixelTelemetryPush(BaseModel):
+    battery_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    charging: Optional[bool] = None
+    temp_c: Optional[float] = Field(default=None, ge=-20.0, le=120.0)
+    ram_used_gb: Optional[float] = Field(default=None, ge=0.0, le=256.0)
+    ram_total_gb: Optional[float] = Field(default=None, gt=0.0, le=256.0)
+    uptime_s: Optional[int] = Field(default=None, ge=0)
+    os_version: Optional[str] = Field(default=None, max_length=64)
+
+    @field_validator("os_version")
+    @classmethod
+    def validate_os_version(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned if cleaned else None
 
 
 # ---------------------------------------------------------------------------
@@ -761,6 +794,108 @@ async def _check_tailscale_peer(host_hint: str) -> Dict[str, Any]:
         return result
 
 
+def _format_age_ago(age_seconds: float) -> str:
+    secs = max(0, int(age_seconds))
+    if secs < 60:
+        return "just now"
+    mins = secs // 60
+    if mins < 60:
+        return f"{mins}m ago"
+    hours = mins // 60
+    rem_mins = mins % 60
+    if hours < 24:
+        return f"{hours}h {rem_mins}m ago" if rem_mins else f"{hours}h ago"
+    days = hours // 24
+    return f"{days}d ago"
+
+
+def _parse_iso_utc(iso_str: Optional[str]) -> Optional[datetime]:
+    if not iso_str:
+        return None
+    try:
+        cleaned = iso_str.strip()
+        if cleaned.endswith("Z"):
+            cleaned = cleaned[:-1] + "+00:00"
+        dt = datetime.fromisoformat(cleaned)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except Exception:
+        return None
+
+
+def _save_pixel_telemetry(payload: PixelTelemetryPush) -> Dict[str, Any]:
+    updated_at = utc_now_iso()
+    charging_int = None if payload.charging is None else int(bool(payload.charging))
+    with get_db_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO pixel_telemetry (
+                id, battery_pct, charging, temp_c, ram_used_gb,
+                ram_total_gb, uptime_s, os_version, updated_at
+            )
+            VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                battery_pct = excluded.battery_pct,
+                charging = excluded.charging,
+                temp_c = excluded.temp_c,
+                ram_used_gb = excluded.ram_used_gb,
+                ram_total_gb = excluded.ram_total_gb,
+                uptime_s = excluded.uptime_s,
+                os_version = excluded.os_version,
+                updated_at = excluded.updated_at
+            """,
+            (
+                round(payload.battery_pct, 1) if payload.battery_pct is not None else None,
+                charging_int,
+                round(payload.temp_c, 1) if payload.temp_c is not None else None,
+                round(payload.ram_used_gb, 2) if payload.ram_used_gb is not None else None,
+                round(payload.ram_total_gb, 2) if payload.ram_total_gb is not None else None,
+                payload.uptime_s,
+                payload.os_version,
+                updated_at,
+            ),
+        )
+    return {
+        "ok": True,
+        "updated_at": updated_at,
+        "battery_pct": round(payload.battery_pct, 1) if payload.battery_pct is not None else None,
+        "charging": payload.charging,
+        "temp_c": round(payload.temp_c, 1) if payload.temp_c is not None else None,
+        "ram_used_gb": round(payload.ram_used_gb, 2) if payload.ram_used_gb is not None else None,
+        "ram_total_gb": round(payload.ram_total_gb, 2) if payload.ram_total_gb is not None else None,
+        "uptime_s": payload.uptime_s,
+        "os_version": payload.os_version,
+    }
+
+
+def _load_pixel_telemetry() -> Optional[Dict[str, Any]]:
+    try:
+        with get_db_connection() as conn:
+            row = conn.execute(
+                """
+                SELECT battery_pct, charging, temp_c, ram_used_gb,
+                       ram_total_gb, uptime_s, os_version, updated_at
+                FROM pixel_telemetry
+                WHERE id = 1
+                """
+            ).fetchone()
+        if not row:
+            return None
+        return {
+            "battery_pct": row["battery_pct"],
+            "charging": None if row["charging"] is None else bool(row["charging"]),
+            "temp_c": row["temp_c"],
+            "ram_used_gb": row["ram_used_gb"],
+            "ram_total_gb": row["ram_total_gb"],
+            "uptime_s": row["uptime_s"],
+            "os_version": row["os_version"],
+            "updated_at": row["updated_at"],
+        }
+    except Exception:
+        return None
+
+
 async def _poll_pixel_agent(
     client: httpx.AsyncClient,
     host_id: str,
@@ -768,77 +903,95 @@ async def _poll_pixel_agent(
     url: str,
     tailscale_host: str,
 ) -> Dict[str, Any]:
-    """Poll Pixel 10 Pro RigPulse endpoint + Tailscale reachability with stale fallback."""
-    agent_task = _poll_agent(client, host_id, label, "android", url)
-    ts_task = _check_tailscale_peer(tailscale_host)
-    agent_res, ts_info = await asyncio.gather(agent_task, ts_task)
+    """Assemble Pixel 10 Pro status from RigPulse push telemetry + Tailscale reachability."""
+    ts_info = await _check_tailscale_peer(tailscale_host)
+    pushed = _load_pixel_telemetry()
 
-    battery_info: Dict[str, Any] = {
+    base_result: Dict[str, Any] = {
+        "id": host_id,
+        "label": label,
+        "platform": "android",
+        "online": False,
+        "latency_ms": None,
+        "hostname": ts_info.get("tailscale_hostname") or "pixel",
+        "os": ts_info.get("tailscale_os") or "Android",
+        "uptime": None,
+        "cpu_percent": None,
+        "ram_used_gb": None,
+        "ram_total_gb": None,
+        "ram_percent": None,
+        "cpuTempC": None,
+        "gpuTempC": None,
+        "error": None,
         "battery_percent": None,
         "battery_charging": None,
         "battery_status": None,
         "battery_temp_c": None,
+        "freshness": "standby",
+        "freshness_label": "Standby",
+        "age_seconds": None,
+        "updated_at": None,
+        "stale": False,
+        "stale_at": None,
     }
+    base_result.update(ts_info)
+    base_result["tailscale_reachable"] = bool(ts_info.get("tailscale_online") is True)
 
-    # If agent responded online, fetch raw payload again? Better: extract battery directly
-    # by doing a single request if URL is valid, or enrich from a lightweight helper.
-    if not _is_placeholder_url(url) and agent_res.get("online"):
-        try:
-            resp = await client.get(url)
-            if resp.status_code == 200:
-                raw_payload = resp.json()
-                if isinstance(raw_payload, dict):
-                    battery_info = _extract_battery(raw_payload)
-        except Exception:
-            pass
+    if pushed is not None:
+        updated_at = pushed.get("updated_at")
+        dt = _parse_iso_utc(updated_at)
+        age_secs = (
+            max(0.0, (datetime.now(timezone.utc) - dt).total_seconds())
+            if dt is not None
+            else float(PIXEL_FRESH_SECONDS + 1)
+        )
+        is_fresh = age_secs <= PIXEL_FRESH_SECONDS
+        age_label = _format_age_ago(age_secs)
 
-    agent_res.update(battery_info)
-    agent_res.update(ts_info)
-    agent_res["tailscale_reachable"] = bool(
-        ts_info.get("tailscale_online") is True or agent_res.get("online")
-    )
-    agent_res["stale"] = False
-    agent_res["stale_at"] = None
+        ram_used = _to_float(pushed.get("ram_used_gb"))
+        ram_total = _to_float(pushed.get("ram_total_gb"))
+        ram_pct = (
+            round((ram_used / ram_total) * 100.0, 1)
+            if (ram_used is not None and ram_total and ram_total > 0)
+            else None
+        )
+        bat_pct = _to_float(pushed.get("battery_pct"))
+        charging = pushed.get("charging")
+        if charging is True:
+            bat_status = "Charging"
+        elif charging is False:
+            bat_status = "Full" if (bat_pct is not None and bat_pct >= 99.5) else "Discharging"
+        else:
+            bat_status = None
 
-    if not agent_res.get("hostname") and ts_info.get("tailscale_hostname"):
-        agent_res["hostname"] = ts_info["tailscale_hostname"]
-    if not agent_res.get("os") and ts_info.get("tailscale_os"):
-        agent_res["os"] = ts_info["tailscale_os"]
+        base_result.update(
+            {
+                "online": is_fresh,
+                "os": pushed.get("os_version") or base_result["os"],
+                "uptime": _format_uptime(pushed.get("uptime_s")),
+                "ram_used_gb": round(ram_used, 2) if ram_used is not None else None,
+                "ram_total_gb": round(ram_total, 2) if ram_total is not None else None,
+                "ram_percent": ram_pct,
+                "battery_percent": round(bat_pct, 1) if bat_pct is not None else None,
+                "battery_charging": charging,
+                "battery_status": bat_status,
+                "battery_temp_c": _to_float(pushed.get("temp_c")),
+                "freshness": "fresh" if is_fresh else "stale",
+                "freshness_label": (
+                    f"Updated {age_label}" if age_label != "just now" else "Updated just now"
+                ),
+                "age_seconds": int(age_secs),
+                "updated_at": updated_at,
+                "stale": not is_fresh,
+                "stale_at": updated_at if not is_fresh else None,
+            }
+        )
+        if is_fresh:
+            base_result["tailscale_reachable"] = True
+        return base_result
 
-    if agent_res["online"]:
-        _save_fleet_cache(host_id, agent_res)
-        return agent_res
-
-    # Graceful fallback: use cached snapshot if available while preserving live Tailscale state
-    cached = _load_fleet_cache(host_id)
-    if cached:
-        cached_payload, cached_at = cached
-        for field in (
-            "os",
-            "uptime",
-            "cpu_percent",
-            "ram_used_gb",
-            "ram_total_gb",
-            "ram_percent",
-            "cpuTempC",
-            "gpuTempC",
-            "battery_percent",
-            "battery_charging",
-            "battery_status",
-            "battery_temp_c",
-        ):
-            if agent_res.get(field) is None and cached_payload.get(field) is not None:
-                agent_res[field] = cached_payload[field]
-        agent_res["stale"] = True
-        agent_res["stale_at"] = cached_at
-
-    # Mark reachable via Tailscale even if RigPulse agent is asleep
-    if ts_info.get("tailscale_online") is True:
-        agent_res["tailscale_reachable"] = True
-    else:
-        agent_res["tailscale_reachable"] = False
-
-    return agent_res
+    # No pushed telemetry yet: keep standby state (optionally check legacy pull agent only if configured & fast)
+    return base_result
 
 
 # ---------------------------------------------------------------------------
@@ -1372,6 +1525,29 @@ async def get_fleet() -> Dict[str, Any]:
         "checked_at": utc_now_iso(),
         "hosts": [mac_host, surface_host, pixel_host],
     }
+
+
+@app.post("/api/fleet/pixel")
+async def push_pixel_telemetry(
+    payload: PixelTelemetryPush,
+    x_push_token: Optional[str] = Header(default=None, alias="X-Push-Token"),
+) -> Dict[str, Any]:
+    expected_token = os.getenv("PIXEL_PUSH_TOKEN", PIXEL_PUSH_TOKEN).strip()
+    if expected_token:
+        provided = (x_push_token or "").strip()
+        if not provided or not secrets.compare_digest(provided, expected_token):
+            raise HTTPException(status_code=401, detail="Invalid or missing push token")
+
+    if (
+        payload.ram_used_gb is not None
+        and payload.ram_total_gb is not None
+        and payload.ram_used_gb > payload.ram_total_gb + 0.5
+    ):
+        raise HTTPException(
+            status_code=422, detail="ram_used_gb cannot exceed ram_total_gb"
+        )
+
+    return _save_pixel_telemetry(payload)
 
 
 # --- Xbox Series X (OpenXBL) ---
