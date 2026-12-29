@@ -9,6 +9,8 @@ venv/
 env/
 
 # SQLite databases & journals
+*.db
+*.db-*
 data/*.db
 data/*.db-shm
 data/*.db-wal

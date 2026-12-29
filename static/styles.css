@@ -17,7 +17,9 @@
   --accent-primary: var(--accent);
   --cyan: #7dcfff;
   --os-macos: #bb9af7;
-  --os-windows: #a9b1d6;
+  --os-windows: #7aa2f7;
+  --os-android: #9ece6a;
+  --os-xbox: #7dcfff;
   --status-healthy: #9ece6a;
   --status-warn: #ff9e64;
   --status-error: #f7768e;
@@ -59,11 +61,54 @@ html {
 }
 
 body {
+  position: relative;
   margin: 0;
   min-height: 100dvh;
   background-color: var(--bg-base);
   color: var(--text-body);
   padding-bottom: var(--space-12);
+  overflow-x: hidden;
+}
+
+/* Subtle Tokyo Storm watch-face radial micro-dash texture */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 24%, rgba(122, 162, 247, 0.055) 0%, transparent 56%),
+    repeating-conic-gradient(
+      from 0deg at 50% 34%,
+      rgba(169, 177, 214, 0.055) 0deg 0.45deg,
+      transparent 0.45deg 6deg
+    );
+  -webkit-mask-image:
+    repeating-radial-gradient(
+      circle at 50% 34%,
+      transparent 0px 18px,
+      #000 18px 23px,
+      transparent 23px 44px
+    ),
+    radial-gradient(circle at 50% 34%, transparent 0% 10%, #000 22% 68%, transparent 94%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    repeating-radial-gradient(
+      circle at 50% 34%,
+      transparent 0px 18px,
+      #000 18px 23px,
+      transparent 23px 44px
+    ),
+    radial-gradient(circle at 50% 34%, transparent 0% 10%, #000 22% 68%, transparent 94%);
+  mask-composite: intersect;
+}
+
+.topbar,
+.offline-banner,
+.layout-grid {
+  position: relative;
+  z-index: 1;
 }
 
 .mono {
@@ -558,14 +603,99 @@ body {
    ========================================================================== */
 
 .fleet-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  transition: border-color var(--transition);
+  transition: border-color var(--transition), box-shadow var(--transition), transform var(--transition);
 }
 
 .fleet-card:hover {
   border-color: var(--text-muted);
+}
+
+/* Soft neon edge glows matched by device accent */
+.fleet-card[data-device="mac"] {
+  border-color: rgba(187, 154, 247, 0.36);
+  box-shadow:
+    0 0 20px rgba(187, 154, 247, 0.12),
+    inset 0 0 0 1px rgba(187, 154, 247, 0.08);
+}
+
+.fleet-card[data-device="mac"]:hover {
+  border-color: rgba(187, 154, 247, 0.62);
+  box-shadow:
+    0 0 26px rgba(187, 154, 247, 0.2),
+    inset 0 0 0 1px rgba(187, 154, 247, 0.14);
+}
+
+.fleet-card[data-device="surface"] {
+  border-color: rgba(122, 162, 247, 0.36);
+  box-shadow:
+    0 0 20px rgba(122, 162, 247, 0.12),
+    inset 0 0 0 1px rgba(122, 162, 247, 0.08);
+}
+
+.fleet-card[data-device="surface"]:hover {
+  border-color: rgba(122, 162, 247, 0.62);
+  box-shadow:
+    0 0 26px rgba(122, 162, 247, 0.2),
+    inset 0 0 0 1px rgba(122, 162, 247, 0.14);
+}
+
+.fleet-card[data-device="pixel"] {
+  border-color: rgba(158, 206, 106, 0.36);
+  box-shadow:
+    0 0 20px rgba(158, 206, 106, 0.12),
+    inset 0 0 0 1px rgba(158, 206, 106, 0.08);
+}
+
+.fleet-card[data-device="pixel"]:hover {
+  border-color: rgba(158, 206, 106, 0.62);
+  box-shadow:
+    0 0 26px rgba(158, 206, 106, 0.2),
+    inset 0 0 0 1px rgba(158, 206, 106, 0.14);
+}
+
+.fleet-card[data-device="xbox"] {
+  border-color: rgba(125, 207, 255, 0.38);
+  box-shadow:
+    0 0 20px rgba(125, 207, 255, 0.13),
+    inset 0 0 0 1px rgba(125, 207, 255, 0.09);
+}
+
+.fleet-card[data-device="xbox"]:hover {
+  border-color: rgba(125, 207, 255, 0.65);
+  box-shadow:
+    0 0 28px rgba(125, 207, 255, 0.22),
+    inset 0 0 0 1px rgba(125, 207, 255, 0.16);
+}
+
+.device-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.device-dot-mac {
+  background-color: var(--os-macos);
+  box-shadow: 0 0 8px rgba(187, 154, 247, 0.65);
+}
+
+.device-dot-surface {
+  background-color: var(--os-windows);
+  box-shadow: 0 0 8px rgba(122, 162, 247, 0.65);
+}
+
+.device-dot-pixel {
+  background-color: var(--os-android);
+  box-shadow: 0 0 8px rgba(158, 206, 106, 0.65);
+}
+
+.device-dot-xbox {
+  background-color: var(--os-xbox);
+  box-shadow: 0 0 8px rgba(125, 207, 255, 0.7);
 }
 
 .fleet-card-top {
@@ -614,7 +744,17 @@ body {
 
 .platform-badge.windows {
   color: var(--os-windows);
-  border-color: rgba(169, 177, 214, 0.45);
+  border-color: rgba(122, 162, 247, 0.45);
+}
+
+.platform-badge.android {
+  color: var(--os-android);
+  border-color: rgba(158, 206, 106, 0.45);
+}
+
+.platform-badge.xbox {
+  color: var(--os-xbox);
+  border-color: rgba(125, 207, 255, 0.45);
 }
 
 .fleet-hostname {
@@ -643,9 +783,23 @@ body {
   border-color: rgba(158, 206, 106, 0.4);
 }
 
+.fleet-state.reachable {
+  color: var(--cyan);
+  border-color: rgba(125, 207, 255, 0.45);
+}
+
+.fleet-state.stale {
+  color: var(--status-warn);
+  border-color: rgba(255, 158, 100, 0.45);
+}
+
 .fleet-state.offline {
   color: var(--status-error);
   border-color: rgba(247, 118, 142, 0.4);
+}
+
+.status-dot.cyan {
+  background-color: var(--cyan);
 }
 
 .fleet-meta-grid {
@@ -728,6 +882,10 @@ body {
 
 .meter-fill.error {
   background-color: var(--status-error);
+}
+
+.meter-fill.cyan {
+  background-color: var(--cyan);
 }
 
 .metric-row-temp {
@@ -1337,6 +1495,557 @@ body {
 .toast.error {
   border-color: var(--status-error);
   color: var(--status-error);
+}
+
+/* ==========================================================================
+   Pixel 10 Pro & Xbox Series X Card Enhancements
+   ========================================================================== */
+
+.charging-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(158, 206, 106, 0.45);
+  background-color: rgba(158, 206, 106, 0.12);
+  color: var(--status-healthy);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.xbox-game-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background-color: var(--bg-deep);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+
+.xbox-cover-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  border: 1px solid rgba(125, 207, 255, 0.35);
+  background-color: var(--bg-surface);
+  flex-shrink: 0;
+}
+
+.xbox-cover-placeholder {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--bg-surface);
+  color: var(--cyan);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.125rem;
+  flex-shrink: 0;
+}
+
+.xbox-game-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.xbox-game-kicker {
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+.xbox-game-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xbox-game-sub {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.xbox-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background-color: var(--bg-deep);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.xbox-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: auto;
+}
+
+.xbox-drawer-trigger {
+  width: 100%;
+  justify-content: space-between;
+  border-color: rgba(125, 207, 255, 0.4);
+  color: var(--cyan);
+  background-color: var(--bg-deep);
+}
+
+.xbox-drawer-trigger:hover:not(:disabled) {
+  border-color: var(--cyan);
+  background-color: rgba(125, 207, 255, 0.1);
+  color: var(--text-primary);
+}
+
+/* ==========================================================================
+   Xbox Achievements Drawer (Desktop Slide-over / Mobile Full-screen Sheet)
+   ========================================================================== */
+
+body.drawer-open {
+  overflow: hidden;
+}
+
+.xbox-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: rgba(15, 16, 24, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.xbox-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100dvh;
+  background-color: var(--bg-deep);
+  color: var(--text-body);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-shadow: -8px 0 36px rgba(0, 0, 0, 0.55);
+  animation: drawer-slide-up 180ms ease-out;
+}
+
+.xbox-drawer[hidden],
+.xbox-drawer-backdrop[hidden] {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .xbox-drawer {
+    left: auto;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: min(560px, 100vw);
+    border-left: 1px solid rgba(125, 207, 255, 0.35);
+    box-shadow:
+      -12px 0 40px rgba(0, 0, 0, 0.6),
+      0 0 24px rgba(125, 207, 255, 0.14);
+    animation: drawer-slide-left 180ms ease-out;
+  }
+}
+
+@keyframes drawer-slide-up {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes drawer-slide-left {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.xbox-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background-color: var(--bg-deep);
+  flex-shrink: 0;
+}
+
+.xbox-drawer-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.xbox-drawer-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.xbox-drawer-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xbox-drawer-subtitle {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xbox-drawer-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.xbox-drawer-games-wrap {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background-color: var(--bg-base);
+  flex-shrink: 0;
+}
+
+.xbox-drawer-section-label {
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: var(--space-2);
+}
+
+.xbox-games-row {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding-bottom: var(--space-1);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.xbox-game-chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 84px;
+  min-width: 84px;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background-color: var(--bg-surface);
+  color: var(--text-body);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+}
+
+.xbox-game-chip:hover {
+  border-color: rgba(125, 207, 255, 0.55);
+}
+
+.xbox-game-chip.active {
+  border-color: var(--cyan);
+  box-shadow: 0 0 12px rgba(125, 207, 255, 0.28);
+  background-color: var(--bg-deep);
+}
+
+.xbox-game-chip-art {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background-color: var(--bg-deep);
+  display: block;
+}
+
+.xbox-game-chip-art-fallback {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-deep);
+  color: var(--cyan);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+.xbox-game-chip-name {
+  margin-top: var(--space-1);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xbox-game-chip-pct {
+  font-size: 0.65rem;
+  color: var(--cyan);
+}
+
+.xbox-drawer-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background-color: var(--bg-deep);
+  flex-shrink: 0;
+}
+
+.xbox-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--bg-surface);
+  color: var(--text-body);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--transition), background-color var(--transition), color var(--transition);
+}
+
+.xbox-tab:hover {
+  border-color: rgba(125, 207, 255, 0.55);
+  color: var(--text-primary);
+}
+
+.xbox-tab[aria-selected="true"] {
+  background-color: rgba(125, 207, 255, 0.14);
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.xbox-tab-count {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-deep);
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+}
+
+.xbox-tab[aria-selected="true"] .xbox-tab-count {
+  color: var(--cyan);
+}
+
+.xbox-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  background-color: var(--bg-base);
+}
+
+.xbox-ach-card {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background-color: var(--bg-surface);
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+/* Diamond highlight for rare achievements (<10% unlock rate) */
+.xbox-ach-card.is-rare {
+  border-color: rgba(125, 207, 255, 0.55);
+  background: linear-gradient(
+    135deg,
+    rgba(125, 207, 255, 0.08) 0%,
+    rgba(41, 46, 66, 0.98) 55%
+  );
+  box-shadow:
+    0 0 16px rgba(125, 207, 255, 0.14),
+    inset 0 0 0 1px rgba(125, 207, 255, 0.12);
+}
+
+.xbox-ach-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background-color: var(--bg-deep);
+  flex-shrink: 0;
+}
+
+.xbox-ach-card.is-locked .xbox-ach-icon {
+  filter: grayscale(0.65) brightness(0.75);
+}
+
+.xbox-ach-icon-placeholder {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--bg-deep);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.125rem;
+  flex-shrink: 0;
+}
+
+.xbox-ach-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.xbox-ach-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.xbox-ach-name {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.xbox-ach-gs {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-deep);
+  border: 1px solid var(--border);
+  color: var(--cyan);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.xbox-ach-desc {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-body);
+  line-height: 1.4;
+}
+
+.xbox-ach-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: 2px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.xbox-rare-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(125, 207, 255, 0.55);
+  background-color: rgba(125, 207, 255, 0.14);
+  color: var(--cyan);
+  font-weight: 600;
+}
+
+.xbox-secret-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(187, 154, 247, 0.45);
+  background-color: rgba(187, 154, 247, 0.12);
+  color: var(--os-macos);
+}
+
+.xbox-secret-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  min-height: var(--touch-min);
+  border-radius: var(--radius-sm);
+  border: 1px dashed rgba(187, 154, 247, 0.5);
+  background-color: var(--bg-deep);
+  color: var(--text-body);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition), color var(--transition), background-color var(--transition);
+}
+
+.xbox-secret-btn:hover {
+  border-color: var(--os-macos);
+  color: var(--text-primary);
+  background-color: rgba(187, 154, 247, 0.08);
+}
+
+.xbox-ach-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: var(--space-1);
+}
+
+.xbox-ach-progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--cyan);
 }
 
 @media (prefers-reduced-motion: reduce) {
