@@ -7,9 +7,11 @@ import json
 import math
 import os
 from pathlib import Path
+import platform
 import shutil
 import sqlite3
 import ssl
+import subprocess
 import time
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
@@ -391,6 +393,51 @@ def _extract_temps(payload: Dict[str, Any]) -> tuple:
     )
 
 
+def _detect_local_macos_version() -> Optional[str]:
+    if platform.system() != "Darwin":
+        return None
+    try:
+        out = subprocess.check_output(
+            ["sw_vers", "-productVersion"], timeout=2.0, text=True
+        ).strip()
+        if out:
+            return f"macOS {out}"
+    except Exception:
+        pass
+    mac_ver = platform.mac_ver()[0]
+    return f"macOS {mac_ver}" if mac_ver else None
+
+
+LOCAL_MACOS_VERSION = _detect_local_macos_version()
+
+
+def _format_friendly_os(
+    raw_os: Optional[str], platform_hint: str, url: str = ""
+) -> Optional[str]:
+    if platform_hint == "macos":
+        parsed = urlparse(url) if url else None
+        is_local = parsed is not None and parsed.hostname in ("127.0.0.1", "localhost", "::1")
+        if is_local and LOCAL_MACOS_VERSION:
+            return LOCAL_MACOS_VERSION
+        if raw_os and raw_os.lower().startswith("darwin"):
+            parts = raw_os.split()
+            if len(parts) >= 2:
+                ver_parts = parts[1].split(".")
+                try:
+                    major = int(ver_parts[0])
+                    minor = ver_parts[1] if len(ver_parts) > 1 else "0"
+                    if major >= 26:
+                        return f"macOS {major}.{minor}"
+                    if major == 25:
+                        return f"macOS 26.{minor}"
+                    if major >= 20:
+                        return f"macOS {major - 9}.{minor}"
+                except ValueError:
+                    pass
+            return "macOS"
+    return str(raw_os) if raw_os is not None else None
+
+
 def _is_placeholder_url(url: str) -> bool:
     if not url:
         return True
@@ -474,13 +521,16 @@ async def _poll_agent(
             or sys_info.get("os")
             or (payload.get("system") if isinstance(payload.get("system"), str) else None)
         )
+        friendly_os = _format_friendly_os(
+            str(os_name) if os_name is not None else None, platform_hint, url
+        )
         hostname = payload.get("hostname") or payload.get("host") or sys_info.get("hostname") or label
 
         base_result.update(
             {
                 "online": True,
                 "hostname": str(hostname),
-                "os": str(os_name) if os_name is not None else None,
+                "os": friendly_os,
                 "uptime": _format_uptime(uptime_raw),
                 "cpu_percent": round(cpu_percent, 1) if cpu_percent is not None else None,
                 "ram_used_gb": ram_used_gb,

@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=7">
+  <link rel="stylesheet" href="/styles.css?v=8">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -100,123 +100,32 @@
     </section>
 
     <!-- Quick Launch Tiles -->
-    <section class="section-links" aria-label="Quick Launch links">
-      <div class="links-toolbar" id="links-toolbar" hidden>
-        <span class="links-reorder-hint mono" id="links-reorder-hint" hidden>Drag tiles or use ← → to reorder</span>
-        <button
-          type="button"
-          class="btn btn-secondary btn-compact btn-reorder-links"
-          id="toggle-reorder-links"
-          aria-pressed="false"
-        >
-          Reorder
-        </button>
-      </div>
-      <div class="links-list" id="links-list" aria-live="polite"></div>
-    </section>
-
-    <!-- Fleet Telemetry -->
-    <section class="section-fleet" aria-labelledby="fleet-heading">
-      <div class="section-header">
-        <h2 id="fleet-heading" class="section-title">Fleet Telemetry</h2>
-        <span class="section-meta mono" id="fleet-updated">—</span>
-      </div>
-
-      <div class="fleet-grid" id="fleet-grid" aria-live="polite">
-        <article class="card fleet-card fleet-skeleton" aria-hidden="true">
-          <div class="skeleton-line wide"></div>
-          <div class="skeleton-line"></div>
-          <div class="skeleton-line"></div>
-        </article>
-        <article class="card fleet-card fleet-skeleton" aria-hidden="true">
-          <div class="skeleton-line wide"></div>
-          <div class="skeleton-line"></div>
-          <div class="skeleton-line"></div>
-        </article>
-        <article class="card fleet-card fleet-skeleton" aria-hidden="true">
-          <div class="skeleton-line wide"></div>
-          <div class="skeleton-line"></div>
-          <div class="skeleton-line"></div>
-        </article>
-        <article class="card fleet-card fleet-skeleton" aria-hidden="true">
-          <div class="skeleton-line wide"></div>
-          <div class="skeleton-line"></div>
-          <div class="skeleton-line"></div>
-        </article>
-      </div>
-    </section>
-
-    <!-- Command Drops -->
-    <section class="section-drops" aria-labelledby="drops-heading">
-      <div class="section-header">
-        <h2 id="drops-heading" class="section-title">Command Drops</h2>
-        <span class="section-meta mono" id="drops-count">0 items</span>
-      </div>
-
-      <form class="card composer" id="drop-form" autocomplete="off">
-        <label class="sr-only" for="drop-text">Command or snippet</label>
-        <textarea
-          id="drop-text"
-          name="text"
-          class="input textarea mono"
-          rows="3"
-          placeholder="Drop a command, snippet, IP note, or URL… (⌘/Ctrl + Enter to save)"
-          required
-        ></textarea>
-
-        <div class="composer-footer">
-          <div class="composer-fields">
-            <label class="sr-only" for="drop-tag">Tag</label>
-            <input
-              id="drop-tag"
-              name="tag"
-              type="text"
-              class="input input-tag mono"
-              placeholder="tag (e.g. ssh, docker)"
-              maxlength="48"
-            >
-
-            <label class="toggle-control" for="drop-pinned">
-              <input id="drop-pinned" name="pinned" type="checkbox">
-              <span>Pin</span>
-            </label>
-          </div>
-
-          <button type="submit" class="btn btn-primary" id="drop-submit">
-            Save Drop
+    <section class="section-links" aria-labelledby="links-heading">
+      <div class="section-header section-header-compact links-header">
+        <div class="links-header-left">
+          <h2 id="links-heading" class="section-title">Quick Launch</h2>
+          <span class="links-reorder-hint mono" id="links-reorder-hint" hidden>Drag tiles or use ← → to reorder</span>
+        </div>
+        <div class="links-toolbar" id="links-toolbar">
+          <button
+            type="button"
+            class="btn btn-secondary btn-compact btn-add-link"
+            id="toggle-link-form"
+            aria-expanded="false"
+            aria-controls="link-form"
+          >
+            + Add Link
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary btn-compact btn-reorder-links"
+            id="toggle-reorder-links"
+            aria-pressed="false"
+            hidden
+          >
+            Reorder
           </button>
         </div>
-      </form>
-
-      <div class="drops-toolbar">
-        <div class="search-wrap">
-          <label class="sr-only" for="drops-search">Filter drops</label>
-          <input
-            id="drops-search"
-            type="search"
-            class="input input-search"
-            placeholder="Search drops…"
-          >
-        </div>
-        <div class="tag-chips" id="tag-chips" role="group" aria-label="Filter by tag"></div>
-      </div>
-
-      <div class="drops-list" id="drops-list" aria-live="polite"></div>
-    </section>
-
-    <!-- Quick Launch Manager -->
-    <section class="section-links-manager" aria-labelledby="links-heading">
-      <div class="section-header section-header-compact">
-        <h2 id="links-heading" class="section-title">Quick Launch</h2>
-        <button
-          type="button"
-          class="btn btn-secondary btn-compact btn-add-link"
-          id="toggle-link-form"
-          aria-expanded="false"
-          aria-controls="link-form"
-        >
-          + Add Link
-        </button>
       </div>
 
       <form class="card link-form" id="link-form" hidden autocomplete="off">
@@ -277,6 +186,107 @@
           <button type="submit" class="btn btn-primary btn-compact">Add Bookmark</button>
         </div>
       </form>
+
+      <div class="links-list" id="links-list" aria-live="polite"></div>
+    </section>
+
+    <!-- Fleet Telemetry -->
+    <section class="section-fleet" aria-labelledby="fleet-heading">
+      <div class="section-header">
+        <h2 id="fleet-heading" class="section-title">Fleet Telemetry</h2>
+        <span class="section-meta mono" id="fleet-updated">—</span>
+      </div>
+
+      <div class="fleet-grid" id="fleet-grid" aria-live="polite">
+        <article class="card fleet-card fleet-skeleton" aria-hidden="true">
+          <div class="skeleton-line wide"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line"></div>
+        </article>
+        <article class="card fleet-card fleet-skeleton" aria-hidden="true">
+          <div class="skeleton-line wide"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line"></div>
+        </article>
+        <article class="card fleet-card fleet-skeleton" aria-hidden="true">
+          <div class="skeleton-line wide"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Gaming -->
+    <section class="section-gaming" aria-labelledby="gaming-heading">
+      <div class="section-header">
+        <h2 id="gaming-heading" class="section-title">Gaming</h2>
+        <span class="section-meta mono" id="xbox-updated">—</span>
+      </div>
+
+      <div class="gaming-slot" id="xbox-slot" aria-live="polite">
+        <article class="card fleet-card fleet-skeleton xbox-horizontal-skeleton" data-device="xbox" aria-hidden="true">
+          <div class="skeleton-line wide"></div>
+          <div class="skeleton-line"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Command Drops -->
+    <section class="section-drops" aria-labelledby="drops-heading">
+      <div class="section-header">
+        <h2 id="drops-heading" class="section-title">Command Drops</h2>
+        <span class="section-meta mono" id="drops-count">0 items</span>
+      </div>
+
+      <form class="card composer" id="drop-form" autocomplete="off">
+        <label class="sr-only" for="drop-text">Command or snippet</label>
+        <textarea
+          id="drop-text"
+          name="text"
+          class="input textarea mono"
+          rows="3"
+          placeholder="Drop a command, snippet, IP note, or URL… (⌘/Ctrl + Enter to save)"
+          required
+        ></textarea>
+
+        <div class="composer-footer">
+          <div class="composer-fields">
+            <label class="sr-only" for="drop-tag">Tag</label>
+            <input
+              id="drop-tag"
+              name="tag"
+              type="text"
+              class="input input-tag mono"
+              placeholder="tag (e.g. ssh, docker)"
+              maxlength="48"
+            >
+
+            <label class="toggle-control" for="drop-pinned">
+              <input id="drop-pinned" name="pinned" type="checkbox">
+              <span>Pin</span>
+            </label>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="drop-submit">
+            Save Drop
+          </button>
+        </div>
+      </form>
+
+      <div class="drops-toolbar" id="drops-toolbar">
+        <div class="search-wrap">
+          <label class="sr-only" for="drops-search">Filter drops</label>
+          <input
+            id="drops-search"
+            type="search"
+            class="input input-search"
+            placeholder="Search drops…"
+          >
+        </div>
+        <div class="tag-chips" id="tag-chips" role="group" aria-label="Filter by tag"></div>
+      </div>
+
+      <div class="drops-list" id="drops-list" aria-live="polite"></div>
     </section>
   </main>
 
@@ -348,6 +358,6 @@
 
   <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/app.js?v=7" defer></script>
+  <script src="/app.js?v=8" defer></script>
 </body>
 </html>

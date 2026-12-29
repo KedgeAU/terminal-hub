@@ -36,7 +36,10 @@ const els = {
   braveSearchInput: document.getElementById("brave-search-input"),
   fleetGrid: document.getElementById("fleet-grid"),
   fleetUpdated: document.getElementById("fleet-updated"),
+  xboxSlot: document.getElementById("xbox-slot"),
+  xboxUpdated: document.getElementById("xbox-updated"),
   dropsCount: document.getElementById("drops-count"),
+  dropsToolbar: document.getElementById("drops-toolbar"),
   dropForm: document.getElementById("drop-form"),
   dropText: document.getElementById("drop-text"),
   dropTag: document.getElementById("drop-tag"),
@@ -440,45 +443,49 @@ function buildPixelCard(host) {
     }
 
     card.appendChild(metrics);
-  }
+    if (!host.online && host.stale && host.stale_at) {
+      card.appendChild(
+        createEl("div", "fleet-offline-note mono", `Cached ${formatDropDate(host.stale_at)}`)
+      );
+    }
+  } else {
+    const standby = createEl("div", "pixel-standby-summary");
+    const row = createEl("div", "pixel-standby-row");
+    row.appendChild(createEl("span", "metric-label", "Battery"));
+    row.appendChild(createEl("span", "metric-value mono", "Agent Standby"));
+    standby.appendChild(row);
 
-  if (!host.online) {
     let noteText = "RigPulse mobile agent offline.";
-    if (host.stale && host.stale_at) {
-      noteText = `Showing cached stats from ${formatDropDate(host.stale_at)}.`;
-    } else if (host.tailscale_reachable) {
-      noteText = "Reachable on Tailscale · Waiting for RigPulse stats agent.";
+    if (host.tailscale_reachable) {
+      noteText = "Reachable on Tailscale · RigPulse mobile agent idle.";
     } else if (host.tailscale_last_seen) {
-      noteText = `Offline · Last seen ${formatDropDate(host.tailscale_last_seen)}.`;
+      noteText = `Last seen ${formatDropDate(host.tailscale_last_seen)}.`;
     } else if (host.error) {
       noteText = `Status: ${host.error}.`;
     }
-    card.appendChild(createEl("div", "fleet-offline-note mono", noteText));
+    standby.appendChild(createEl("div", "pixel-standby-note mono", noteText));
+    card.appendChild(standby);
   }
 
   return card;
 }
 
 function buildXboxCard() {
-  const card = createEl("article", "card fleet-card");
+  const card = createEl("article", "card fleet-card xbox-card-horizontal");
   card.dataset.device = "xbox";
 
   const xbox = state.xbox;
 
-  const top = createEl("div", "fleet-card-top");
+  const head = createEl("div", "xbox-card-head");
   const identity = createEl("div", "fleet-identity");
   const nameRow = createEl("div", "fleet-name-row");
   nameRow.appendChild(createEl("span", "device-dot device-dot-xbox"));
   nameRow.appendChild(createEl("h3", "fleet-name", "Xbox Series X"));
   nameRow.appendChild(createEl("span", "platform-badge xbox mono", "Xbox"));
+  if (xbox?.gamertag) {
+    nameRow.appendChild(createEl("span", "fleet-hostname mono", xbox.gamertag));
+  }
   identity.appendChild(nameRow);
-
-  const subtitle = xbox?.gamertag
-    ? xbox.gamertag
-    : state.xboxLoaded
-    ? "OpenXBL"
-    : "Loading Xbox Live…";
-  identity.appendChild(createEl("span", "fleet-hostname mono", subtitle));
 
   let pillClass = "offline";
   let dotClass = "cyan";
@@ -512,9 +519,9 @@ function buildXboxCard() {
   statePill.appendChild(createEl("span", `status-dot ${dotClass}`));
   statePill.appendChild(createEl("span", "", pillText));
 
-  top.appendChild(identity);
-  top.appendChild(statePill);
-  card.appendChild(top);
+  head.appendChild(identity);
+  head.appendChild(statePill);
+  card.appendChild(head);
 
   if (!state.xboxLoaded) {
     card.appendChild(createEl("div", "fleet-offline-note mono", "Fetching OpenXBL presence & recent titles…"));
@@ -534,6 +541,8 @@ function buildXboxCard() {
 
   const game = xbox.current_game;
   if (game) {
+    const body = createEl("div", "xbox-card-body");
+
     const strip = createEl("div", "xbox-game-strip");
     if (game.cover_url) {
       const img = createEl("img", "xbox-cover-thumb");
@@ -559,32 +568,47 @@ function buildXboxCard() {
     }
     meta.appendChild(createEl("span", "xbox-game-sub mono", subParts.join(" · ") || "Xbox Live Title"));
     strip.appendChild(meta);
-    card.appendChild(strip);
+    body.appendChild(strip);
 
-    const statsGrid = createEl("div", "xbox-stats-grid");
+    const telemetryRow = createEl("div", "xbox-telemetry-row");
 
+    const statsPair = createEl("div", "xbox-stats-pair");
     const gsItem = createEl("div", "meta-item");
     gsItem.appendChild(createEl("span", "meta-label", "Gamerscore"));
     gsItem.appendChild(createEl("span", "meta-value mono", formatGamerscore(xbox.gamerscore)));
-
-    const compItem = createEl("div", "meta-item");
-    compItem.appendChild(createEl("span", "meta-label", "Completion"));
-    compItem.appendChild(createEl("span", "meta-value mono", `${game.completion_percent ?? 0}%`));
 
     const timeItem = createEl("div", "meta-item");
     timeItem.appendChild(createEl("span", "meta-label", "Playtime"));
     timeItem.appendChild(createEl("span", "meta-value mono", game.playtime_display || "—"));
 
-    statsGrid.appendChild(gsItem);
-    statsGrid.appendChild(compItem);
-    statsGrid.appendChild(timeItem);
-    card.appendChild(statsGrid);
+    statsPair.appendChild(gsItem);
+    statsPair.appendChild(timeItem);
+    telemetryRow.appendChild(statsPair);
 
-    const metrics = createEl("div", "metrics-stack");
-    metrics.appendChild(
-      buildMeter("Game Completion", `${game.completion_percent ?? 0}%`, game.completion_percent ?? 0, "cyan")
+    const completionWrap = createEl("div", "xbox-completion-wrap");
+    completionWrap.appendChild(
+      buildMeter("Completion", `${game.completion_percent ?? 0}%`, game.completion_percent ?? 0, "cyan")
     );
-    card.appendChild(metrics);
+    telemetryRow.appendChild(completionWrap);
+
+    body.appendChild(telemetryRow);
+
+    const actionWrap = createEl("div", "xbox-card-action");
+    const openBtn = createEl("button", "btn btn-secondary xbox-drawer-trigger mono");
+    openBtn.type = "button";
+    openBtn.disabled = !game && (!xbox.recent_games || xbox.recent_games.length === 0);
+    openBtn.appendChild(createEl("span", "", "Achievements"));
+    openBtn.appendChild(createEl("span", "", "→"));
+    openBtn.addEventListener("click", () => {
+      const targetId = game?.title_id || xbox.recent_games?.[0]?.title_id;
+      if (targetId) {
+        openXboxDrawer(targetId);
+      }
+    });
+    actionWrap.appendChild(openBtn);
+    body.appendChild(actionWrap);
+
+    card.appendChild(body);
   } else {
     card.appendChild(
       createEl(
@@ -601,22 +625,18 @@ function buildXboxCard() {
     );
   }
 
-  const footer = createEl("div", "xbox-card-footer");
-  const openBtn = createEl("button", "btn btn-secondary xbox-drawer-trigger mono");
-  openBtn.type = "button";
-  openBtn.disabled = !game && (!xbox.recent_games || xbox.recent_games.length === 0);
-  openBtn.appendChild(createEl("span", "", "Achievements"));
-  openBtn.appendChild(createEl("span", "", "→"));
-  openBtn.addEventListener("click", () => {
-    const targetId = game?.title_id || xbox.recent_games?.[0]?.title_id;
-    if (targetId) {
-      openXboxDrawer(targetId);
-    }
-  });
-  footer.appendChild(openBtn);
-  card.appendChild(footer);
-
   return card;
+}
+
+function renderGamingSection() {
+  if (!els.xboxSlot) return;
+  els.xboxSlot.replaceChildren(buildXboxCard());
+  if (els.xboxUpdated) {
+    const fetched = state.xbox?.fetched_at;
+    els.xboxUpdated.textContent = fetched
+      ? `${state.xbox?.cached ? "Cached" : "Updated"} ${formatTime(fetched)}`
+      : "—";
+  }
 }
 
 function renderFleet(data) {
@@ -730,9 +750,6 @@ function renderFleet(data) {
     els.fleetGrid.appendChild(card);
   }
 
-  // Append Xbox Series X card as 4th fleet card
-  els.fleetGrid.appendChild(buildXboxCard());
-
   if (onlineCount === hosts.length) {
     updateSyncStatus("online", `${onlineCount}/${hosts.length} online`);
   } else if (onlineCount > 0) {
@@ -769,9 +786,7 @@ async function loadXboxSummary(forceRefresh = false) {
     const data = await apiFetch(`/api/xbox/summary${query}`);
     state.xbox = data;
     state.xboxLoaded = true;
-    if (state.fleet) {
-      renderFleet(state.fleet);
-    }
+    renderGamingSection();
     if (state.xboxDrawerOpen) {
       renderXboxGamesRow();
     }
@@ -787,9 +802,7 @@ async function loadXboxSummary(forceRefresh = false) {
         error: error.message || "Unable to reach Xbox endpoint",
       };
     }
-    if (state.fleet) {
-      renderFleet(state.fleet);
-    }
+    renderGamingSection();
   }
 }
 
@@ -1177,14 +1190,18 @@ function renderDrops() {
       ? `${total} ${total === 1 ? "item" : "items"}`
       : `${filtered.length} of ${total}`;
 
+  if (els.dropsToolbar) {
+    els.dropsToolbar.hidden = total === 0;
+  }
+
   els.dropsList.replaceChildren();
 
   if (filtered.length === 0) {
     const emptyMsg =
       total === 0
-        ? "No command drops yet. Paste a snippet above to share it across Pixel, Surface, and Mac."
+        ? "No drops yet — paste a snippet above to sync across your devices."
         : "No drops match the current filter.";
-    els.dropsList.appendChild(createEl("div", "empty-state", emptyMsg));
+    els.dropsList.appendChild(createEl("div", "empty-state empty-state-compact", emptyMsg));
     return;
   }
 
@@ -1371,18 +1388,66 @@ function clearLinkDropIndicators() {
   }
 }
 
+function categoryAccentColor(category) {
+  const key = String(category || "").trim().toLowerCase();
+  if (key.includes("dev") || key.includes("code") || key.includes("git")) return "var(--accent)";
+  if (key.includes("net") || key.includes("tail") || key.includes("infra")) return "var(--cyan)";
+  if (key.includes("media") || key.includes("plex") || key.includes("music")) return "var(--os-macos)";
+  if (key.includes("game") || key.includes("xbox") || key.includes("play")) return "var(--status-healthy)";
+  if (key.includes("ops") || key.includes("tool") || key.includes("admin")) return "var(--status-warn)";
+  return "var(--accent)";
+}
+
+function isPublicHostname(hostname) {
+  if (!hostname) return false;
+  const h = hostname.toLowerCase();
+  if (h === "localhost" || h.endsWith(".local") || h.endsWith(".ts.net")) return false;
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(h)) return false;
+  return h.includes(".");
+}
+
+function buildLinkIcon(link) {
+  const wrap = createEl("span", "link-icon-wrap");
+  wrap.setAttribute("aria-hidden", "true");
+
+  const dot = createEl("span", "link-cat-dot");
+  dot.style.backgroundColor = categoryAccentColor(link.category);
+
+  let hostname = "";
+  try {
+    hostname = new URL(link.url).hostname;
+  } catch {
+    hostname = "";
+  }
+
+  if (isPublicHostname(hostname)) {
+    const img = createEl("img", "link-favicon");
+    img.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=64`;
+    img.alt = "";
+    img.loading = "lazy";
+    img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", () => {
+      img.remove();
+      wrap.appendChild(dot);
+    });
+    wrap.appendChild(img);
+  } else {
+    wrap.appendChild(dot);
+  }
+
+  return wrap;
+}
+
 function updateReorderToolbar() {
   const canReorder = state.links.length > 1;
   if (!canReorder && state.reorderingLinks) {
     state.reorderingLinks = false;
   }
-  if (els.linksToolbar) {
-    els.linksToolbar.hidden = !canReorder;
-  }
   if (els.linksReorderHint) {
     els.linksReorderHint.hidden = !state.reorderingLinks;
   }
   if (els.toggleReorderLinks) {
+    els.toggleReorderLinks.hidden = !canReorder;
     els.toggleReorderLinks.textContent = state.reorderingLinks ? "Done" : "Reorder";
     els.toggleReorderLinks.setAttribute("aria-pressed", String(state.reorderingLinks));
     els.toggleReorderLinks.classList.toggle("active", state.reorderingLinks);
@@ -1477,8 +1542,11 @@ function renderLinks(focusTarget = null) {
     anchor.target = "_blank";
     anchor.rel = "noopener noreferrer";
     anchor.draggable = false;
-    anchor.appendChild(createEl("span", "link-title", link.title));
-    anchor.appendChild(createEl("span", "link-host mono", extractHostname(link.url)));
+    anchor.appendChild(buildLinkIcon(link));
+    const copy = createEl("span", "link-tile-copy");
+    copy.appendChild(createEl("span", "link-title", link.title));
+    copy.appendChild(createEl("span", "link-host mono", extractHostname(link.url)));
+    anchor.appendChild(copy);
 
     if (state.reorderingLinks) {
       anchor.addEventListener("click", (event) => {

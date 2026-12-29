@@ -8,14 +8,12 @@
 venv/
 env/
 
-# SQLite databases & journals
+# SQLite databases & journals (any path)
 *.db
 *.db-*
-data/*.db
-data/*.db-shm
-data/*.db-wal
-data/*.sqlite
-data/*.sqlite3
+*.db-shm
+*.db-wal
+*.sqlite*
 
 # Logs
 *.log

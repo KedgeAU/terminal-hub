@@ -12,7 +12,7 @@
   --border-subtle: var(--border);
   --text-primary: #c0caf5;
   --text-body: #a9b1d6;
-  --text-muted: #565f89;
+  --text-muted: #7e88b5;
   --accent: #7aa2f7;
   --accent-primary: var(--accent);
   --cyan: #7dcfff;
@@ -26,7 +26,7 @@
 
   /* Typography */
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: "JetBrainsMono Nerd Font", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Strict 4px spacing scale */
   --space-1: 4px;
@@ -272,11 +272,18 @@ body::before {
 
 .section-search,
 .section-fleet,
+.section-gaming,
 .section-drops,
-.section-links,
-.section-links-manager {
+.section-links {
   grid-column: 1 / -1;
   min-width: 0;
+}
+
+.topbar,
+.offline-banner,
+.layout-grid {
+  position: relative;
+  z-index: 1;
 }
 
 /* ==========================================================================
@@ -374,12 +381,13 @@ body::before {
 
 .fleet-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
+  align-items: stretch;
 }
 
 .fleet-card {
-  grid-column: 1 / -1;
+  grid-column: auto;
 }
 
 @media (min-width: 640px) {
@@ -394,11 +402,11 @@ body::before {
   }
 
   .fleet-grid {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .fleet-card {
-    grid-column: span 4;
+  .fleet-card:nth-child(3):last-child {
+    grid-column: 1 / -1;
   }
 }
 
@@ -409,12 +417,12 @@ body::before {
   }
 
   .fleet-grid {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-6);
   }
 
-  .fleet-card {
-    grid-column: span 6;
+  .fleet-card:nth-child(3):last-child {
+    grid-column: auto;
   }
 }
 
@@ -1021,6 +1029,10 @@ body::before {
   margin-bottom: var(--space-4);
 }
 
+.drops-toolbar[hidden] {
+  display: none;
+}
+
 .tag-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1169,12 +1181,23 @@ body::before {
 
 .section-header-compact {
   min-height: 36px;
-  margin-bottom: 0;
+  margin-bottom: var(--space-2);
 }
 
-.section-links-manager {
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border-subtle);
+.links-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.links-header-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .btn-add-link {
@@ -1188,8 +1211,12 @@ body::before {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin-top: var(--space-3);
-  margin-bottom: 0;
+  margin-top: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.link-form[hidden] {
+  display: none;
 }
 
 .link-form-grid {
@@ -1227,13 +1254,11 @@ body::before {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--space-3);
-  margin-bottom: var(--space-2);
+  gap: var(--space-2);
   min-height: 32px;
 }
 
 .links-reorder-hint {
-  margin-right: auto;
   font-size: 0.75rem;
   color: var(--cyan);
 }
@@ -1243,6 +1268,10 @@ body::before {
   height: 32px;
   padding: 0 var(--space-3);
   font-size: 0.75rem;
+}
+
+.btn-reorder-links[hidden] {
+  display: none;
 }
 
 .btn-reorder-links.active {
@@ -1318,11 +1347,48 @@ body::before {
   min-width: 0;
   padding: var(--space-3) var(--space-8) var(--space-3) var(--space-3);
   display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  text-decoration: none;
+  color: var(--text-primary);
+}
+
+.link-icon-wrap {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--bg-deep);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.link-favicon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  display: block;
+}
+
+.link-cat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--accent);
+  display: block;
+}
+
+.link-tile-copy {
+  display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 2px;
-  text-decoration: none;
-  color: var(--text-primary);
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .links-list.is-reordering .link-tile {
@@ -1468,6 +1534,11 @@ body::before {
   font-size: 0.875rem;
 }
 
+.empty-state.empty-state-compact {
+  padding: var(--space-3) var(--space-4);
+  font-size: 0.8125rem;
+}
+
 .toast-region {
   position: fixed;
   right: var(--space-4);
@@ -1498,8 +1569,43 @@ body::before {
 }
 
 /* ==========================================================================
-   Pixel 10 Pro & Xbox Series X Card Enhancements
+   Pixel 10 Pro & Gaming (Xbox Series X Horizontal Card)
    ========================================================================== */
+
+.fleet-card[data-device="pixel"] {
+  gap: var(--space-3);
+}
+
+.fleet-card[data-device="pixel"] .fleet-offline-note {
+  margin-top: auto;
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.pixel-standby-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--bg-deep);
+}
+
+.pixel-standby-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 0.8125rem;
+}
+
+.pixel-standby-note {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
 
 .charging-badge {
   display: inline-flex;
@@ -1514,6 +1620,34 @@ body::before {
   font-weight: 500;
 }
 
+.gaming-slot {
+  width: 100%;
+}
+
+.xbox-horizontal-skeleton {
+  min-height: 104px;
+}
+
+.xbox-card-horizontal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.xbox-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.xbox-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .xbox-game-strip {
   display: flex;
   align-items: center;
@@ -1526,8 +1660,8 @@ body::before {
 }
 
 .xbox-cover-thumb {
-  width: 52px;
-  height: 52px;
+  width: 56px;
+  height: 56px;
   border-radius: var(--radius-sm);
   object-fit: cover;
   border: 1px solid rgba(125, 207, 255, 0.35);
@@ -1536,8 +1670,8 @@ body::before {
 }
 
 .xbox-cover-placeholder {
-  width: 52px;
-  height: 52px;
+  width: 56px;
+  height: 56px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background-color: var(--bg-surface);
@@ -1578,22 +1712,36 @@ body::before {
   color: var(--text-muted);
 }
 
-.xbox-stats-grid {
+.xbox-telemetry-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.xbox-stats-pair {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
   padding: var(--space-3);
   background-color: var(--bg-deep);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
 }
 
-.xbox-card-footer {
+.xbox-completion-wrap {
+  padding: var(--space-3);
+  background-color: var(--bg-deep);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.xbox-card-action {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-top: auto;
 }
 
 .xbox-drawer-trigger {
@@ -1602,12 +1750,40 @@ body::before {
   border-color: rgba(125, 207, 255, 0.4);
   color: var(--cyan);
   background-color: var(--bg-deep);
+  white-space: nowrap;
 }
 
 .xbox-drawer-trigger:hover:not(:disabled) {
   border-color: var(--cyan);
   background-color: rgba(125, 207, 255, 0.1);
   color: var(--text-primary);
+}
+
+@media (min-width: 900px) {
+  .xbox-card-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.55fr) auto;
+    align-items: stretch;
+    gap: var(--space-4);
+  }
+
+  .xbox-telemetry-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  .xbox-card-action {
+    align-items: stretch;
+  }
+
+  .xbox-drawer-trigger {
+    width: auto;
+    height: 100%;
+    padding: 0 var(--space-4);
+    gap: var(--space-3);
+  }
 }
 
 /* ==========================================================================
