@@ -41,6 +41,7 @@ PIXEL_AGENT_URL = os.getenv(
 ).strip()
 PIXEL_TAILSCALE_HOST = os.getenv("PIXEL_TAILSCALE_HOST", "pixel").strip().lower()
 PIXEL_PUSH_TOKEN = os.getenv("PIXEL_PUSH_TOKEN", "").strip()
+CODA_TOKEN = os.getenv("CODA_TOKEN", "").strip()
 PIXEL_FRESH_SECONDS = int(os.getenv("PIXEL_FRESH_SECONDS", "1800"))
 OPENXBL_API_KEY = os.getenv("OPENXBL_API_KEY", "").strip()
 OPENXBL_BASE_URL = os.getenv("OPENXBL_BASE_URL", "https://xbl.io/api/v2").strip().rstrip("/")
@@ -123,6 +124,35 @@ def init_db() -> None:
                 os_version TEXT,
                 updated_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS coda_session (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                active_device_id TEXT NOT NULL DEFAULT '',
+                active_device_name TEXT NOT NULL DEFAULT '',
+                track_id TEXT,
+                title TEXT,
+                artist TEXT,
+                album TEXT,
+                artist_id TEXT,
+                album_id TEXT,
+                queue_ids_json TEXT NOT NULL DEFAULT '[]',
+                position_ms INTEGER NOT NULL DEFAULT 0,
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                is_playing INTEGER NOT NULL DEFAULT 0,
+                volume REAL NOT NULL DEFAULT 0.85,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS coda_commands (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                target_device_id TEXT NOT NULL,
+                action TEXT NOT NULL,
+                payload_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_coda_commands_target
+                ON coda_commands (target_device_id, id ASC);
             """
         )
 
@@ -280,6 +310,57 @@ class PixelTelemetryPush(BaseModel):
             return None
         cleaned = value.strip()
         return cleaned if cleaned else None
+
+
+CODA_ALLOWED_ACTIONS = {
+    "play",
+    "pause",
+    "toggle",
+    "next",
+    "prev",
+    "seek",
+    "volume",
+    "load_queue",
+}
+
+
+class CodaSessionUpdate(BaseModel):
+    device_id: str = Field(..., min_length=1, max_length=128)
+    device_name: str = Field(..., min_length=1, max_length=128)
+    claim: bool = False
+    track_id: Optional[str] = Field(default=None, max_length=256)
+    title: Optional[str] = Field(default=None, max_length=512)
+    artist: Optional[str] = Field(default=None, max_length=512)
+    album: Optional[str] = Field(default=None, max_length=512)
+    artist_id: Optional[str] = Field(default=None, max_length=256)
+    album_id: Optional[str] = Field(default=None, max_length=256)
+    queue_ids: Optional[List[str]] = None
+    position_ms: Optional[int] = Field(default=None, ge=0)
+    duration_ms: Optional[int] = Field(default=None, ge=0)
+    is_playing: Optional[bool] = None
+    volume: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+
+    @field_validator("device_id", "device_name")
+    @classmethod
+    def validate_device_fields(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Device identifier and name cannot be empty.")
+        return cleaned
+
+
+class CodaCommandCreate(BaseModel):
+    action: str = Field(..., min_length=1, max_length=32)
+    payload: Optional[Dict[str, Any]] = None
+    target_device_id: Optional[str] = Field(default=None, max_length=128)
+
+    @field_validator("action")
+    @classmethod
+    def validate_action(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in CODA_ALLOWED_ACTIONS:
+            raise ValueError(f"Unsupported action '{cleaned}'.")
+        return cleaned
 
 
 # ---------------------------------------------------------------------------
@@ -1548,6 +1629,280 @@ async def push_pixel_telemetry(
         )
 
     return _save_pixel_telemetry(payload)
+
+
+# --- CodaPulse Single-Session Relay & Remote Control ---
+
+
+def _verify_coda_token(x_push_token: Optional[str]) -> None:
+    expected = (
+        os.getenv("CODA_TOKEN", CODA_TOKEN).strip()
+        or os.getenv("PIXEL_PUSH_TOKEN", PIXEL_PUSH_TOKEN).strip()
+    )
+    if expected:
+        provided = (x_push_token or "").strip()
+        if not provided or not secrets.compare_digest(provided, expected):
+            raise HTTPException(status_code=401, detail="Invalid or missing session token")
+
+
+def _row_to_coda_session(row: Optional[sqlite3.Row]) -> Dict[str, Any]:
+    if not row or not row["active_device_id"]:
+        return {
+            "active": False,
+            "active_device_id": "",
+            "active_device_name": "",
+            "track_id": None,
+            "title": None,
+            "artist": None,
+            "album": None,
+            "artist_id": None,
+            "album_id": None,
+            "queue_ids": [],
+            "queue_ids_json": "[]",
+            "position_ms": 0,
+            "duration_ms": 0,
+            "is_playing": False,
+            "volume": 0.85,
+            "updated_at": None,
+        }
+
+    raw_queue = row["queue_ids_json"] or "[]"
+    try:
+        parsed_queue = json.loads(raw_queue)
+        if not isinstance(parsed_queue, list):
+            parsed_queue = []
+    except Exception:
+        parsed_queue = []
+
+    return {
+        "active": True,
+        "active_device_id": row["active_device_id"],
+        "active_device_name": row["active_device_name"],
+        "track_id": row["track_id"],
+        "title": row["title"],
+        "artist": row["artist"],
+        "album": row["album"],
+        "artist_id": row["artist_id"],
+        "album_id": row["album_id"],
+        "queue_ids": [str(x) for x in parsed_queue],
+        "queue_ids_json": raw_queue,
+        "position_ms": int(row["position_ms"] or 0),
+        "duration_ms": int(row["duration_ms"] or 0),
+        "is_playing": bool(row["is_playing"]),
+        "volume": float(row["volume"] if row["volume"] is not None else 0.85),
+        "updated_at": row["updated_at"],
+    }
+
+
+@app.get("/api/coda/session")
+async def get_coda_session(
+    x_push_token: Optional[str] = Header(default=None, alias="X-Push-Token"),
+) -> Dict[str, Any]:
+    _verify_coda_token(x_push_token)
+    with get_db_connection() as conn:
+        row = conn.execute("SELECT * FROM coda_session WHERE id = 1").fetchone()
+    return _row_to_coda_session(row)
+
+
+@app.post("/api/coda/session")
+async def update_coda_session(
+    payload: CodaSessionUpdate,
+    x_push_token: Optional[str] = Header(default=None, alias="X-Push-Token"),
+) -> Dict[str, Any]:
+    _verify_coda_token(x_push_token)
+    now = utc_now_iso()
+
+    with get_db_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        existing = conn.execute("SELECT * FROM coda_session WHERE id = 1").fetchone()
+        prev_device_id = existing["active_device_id"] if existing else ""
+
+        if prev_device_id and prev_device_id != payload.device_id:
+            if not payload.claim:
+                conn.rollback()
+                return {
+                    "ok": False,
+                    "claimed_by_other": True,
+                    "session": _row_to_coda_session(existing),
+                }
+            # Handoff: queue a pause command for the previously active device
+            conn.execute(
+                """
+                INSERT INTO coda_commands (target_device_id, action, payload_json, created_at)
+                VALUES (?, 'pause', '{}', ?)
+                """,
+                (prev_device_id, now),
+            )
+
+        # Preserve existing metadata when claiming without overriding track fields
+        track_id = payload.track_id if payload.track_id is not None else (existing["track_id"] if existing else None)
+        title = payload.title if payload.title is not None else (existing["title"] if existing else None)
+        artist = payload.artist if payload.artist is not None else (existing["artist"] if existing else None)
+        album = payload.album if payload.album is not None else (existing["album"] if existing else None)
+        artist_id = payload.artist_id if payload.artist_id is not None else (existing["artist_id"] if existing else None)
+        album_id = payload.album_id if payload.album_id is not None else (existing["album_id"] if existing else None)
+        queue_ids_json = (
+            json.dumps(payload.queue_ids[:200])
+            if payload.queue_ids is not None
+            else (existing["queue_ids_json"] if existing else "[]")
+        )
+        position_ms = (
+            payload.position_ms
+            if payload.position_ms is not None
+            else (int(existing["position_ms"] or 0) if existing else 0)
+        )
+        duration_ms = (
+            payload.duration_ms
+            if payload.duration_ms is not None
+            else (int(existing["duration_ms"] or 0) if existing else 0)
+        )
+        is_playing = (
+            int(bool(payload.is_playing))
+            if payload.is_playing is not None
+            else (int(existing["is_playing"] or 0) if existing else 0)
+        )
+        volume = (
+            round(float(payload.volume), 3)
+            if payload.volume is not None
+            else (float(existing["volume"]) if (existing and existing["volume"] is not None) else 0.85)
+        )
+
+        conn.execute(
+            """
+            INSERT INTO coda_session (
+                id, active_device_id, active_device_name, track_id, title, artist,
+                album, artist_id, album_id, queue_ids_json, position_ms,
+                duration_ms, is_playing, volume, updated_at
+            )
+            VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                active_device_id = excluded.active_device_id,
+                active_device_name = excluded.active_device_name,
+                track_id = excluded.track_id,
+                title = excluded.title,
+                artist = excluded.artist,
+                album = excluded.album,
+                artist_id = excluded.artist_id,
+                album_id = excluded.album_id,
+                queue_ids_json = excluded.queue_ids_json,
+                position_ms = excluded.position_ms,
+                duration_ms = excluded.duration_ms,
+                is_playing = excluded.is_playing,
+                volume = excluded.volume,
+                updated_at = excluded.updated_at
+            """,
+            (
+                payload.device_id,
+                payload.device_name,
+                track_id,
+                title,
+                artist,
+                album,
+                artist_id,
+                album_id,
+                queue_ids_json,
+                position_ms,
+                duration_ms,
+                is_playing,
+                volume,
+                now,
+            ),
+        )
+        updated = conn.execute("SELECT * FROM coda_session WHERE id = 1").fetchone()
+        conn.commit()
+
+    return {
+        "ok": True,
+        "claimed_by_other": False,
+        "session": _row_to_coda_session(updated),
+    }
+
+
+@app.post("/api/coda/command")
+async def enqueue_coda_command(
+    payload: CodaCommandCreate,
+    x_push_token: Optional[str] = Header(default=None, alias="X-Push-Token"),
+) -> Dict[str, Any]:
+    _verify_coda_token(x_push_token)
+    now = utc_now_iso()
+    payload_dict = payload.payload if isinstance(payload.payload, dict) else {}
+    payload_json = json.dumps(payload_dict)
+
+    with get_db_connection() as conn:
+        target = (payload.target_device_id or "").strip()
+        if not target:
+            row = conn.execute("SELECT active_device_id FROM coda_session WHERE id = 1").fetchone()
+            target = (row["active_device_id"] or "").strip() if row else ""
+        if not target:
+            raise HTTPException(status_code=409, detail="No active CodaPulse device")
+
+        cursor = conn.execute(
+            """
+            INSERT INTO coda_commands (target_device_id, action, payload_json, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (target, payload.action, payload_json, now),
+        )
+        cmd_id = cursor.lastrowid
+
+    return {
+        "ok": True,
+        "id": cmd_id,
+        "target_device_id": target,
+        "action": payload.action,
+        "payload": payload_dict,
+        "created_at": now,
+    }
+
+
+@app.get("/api/coda/commands")
+async def poll_coda_commands(
+    device_id: str = Query(..., min_length=1, max_length=128),
+    x_push_token: Optional[str] = Header(default=None, alias="X-Push-Token"),
+) -> Dict[str, Any]:
+    _verify_coda_token(x_push_token)
+    cleaned_id = device_id.strip()
+    if not cleaned_id:
+        raise HTTPException(status_code=400, detail="device_id is required")
+
+    commands: List[Dict[str, Any]] = []
+    with get_db_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        rows = conn.execute(
+            """
+            SELECT id, target_device_id, action, payload_json, created_at
+            FROM coda_commands
+            WHERE target_device_id = ?
+            ORDER BY id ASC
+            """,
+            (cleaned_id,),
+        ).fetchall()
+        if rows:
+            ids = [int(r["id"]) for r in rows]
+            placeholders = ",".join("?" for _ in ids)
+            conn.execute(f"DELETE FROM coda_commands WHERE id IN ({placeholders})", ids)
+        conn.commit()
+
+    for r in rows:
+        raw_payload = r["payload_json"] or "{}"
+        try:
+            parsed_payload = json.loads(raw_payload)
+            if not isinstance(parsed_payload, dict):
+                parsed_payload = {}
+        except Exception:
+            parsed_payload = {}
+        commands.append(
+            {
+                "id": int(r["id"]),
+                "target_device_id": r["target_device_id"],
+                "action": r["action"],
+                "payload": parsed_payload,
+                "payload_json": raw_payload,
+                "created_at": r["created_at"],
+            }
+        )
+
+    return {"device_id": cleaned_id, "commands": commands}
 
 
 # --- Xbox Series X (OpenXBL) ---
