@@ -2,6 +2,11 @@
 
 const FLEET_POLL_INTERVAL_MS = 15000;
 const XBOX_POLL_INTERVAL_MS = 120000;
+const THEME_STORAGE_KEY = "terminal-hub-theme";
+const THEME_META_COLORS = {
+  "tokyo-storm": "#1a1b26",
+  basalt: "#11161D",
+};
 
 const state = {
   fleet: null,
@@ -27,6 +32,8 @@ const state = {
 };
 
 const els = {
+  themeOptions: Array.from(document.querySelectorAll(".theme-option")),
+  themeColorMeta: document.querySelector('meta[name="theme-color"]'),
   syncDot: document.getElementById("sync-dot"),
   syncLabel: document.getElementById("sync-label"),
   installBtn: document.getElementById("install-btn"),
@@ -1942,6 +1949,52 @@ if ("serviceWorker" in navigator) {
     });
   });
 }
+
+// ---------------------------------------------------------------------------
+// Theme Switcher (Tokyo Storm default / Basalt alternate)
+// ---------------------------------------------------------------------------
+
+function getSavedTheme() {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === "basalt" ? "basalt" : "tokyo-storm";
+  } catch (_) {
+    return "tokyo-storm";
+  }
+}
+
+function applyTheme(theme, persist = false) {
+  const normalized = theme === "basalt" ? "basalt" : "tokyo-storm";
+  if (normalized === "basalt") {
+    document.documentElement.dataset.theme = "basalt";
+  } else {
+    delete document.documentElement.dataset.theme;
+  }
+
+  if (els.themeColorMeta) {
+    els.themeColorMeta.setAttribute("content", THEME_META_COLORS[normalized]);
+  }
+
+  for (const btn of els.themeOptions) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.themeValue === normalized));
+  }
+
+  if (persist) {
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, normalized);
+    } catch (_) {
+      // Ignore storage errors in restricted contexts.
+    }
+  }
+}
+
+for (const btn of els.themeOptions) {
+  btn.addEventListener("click", () => {
+    applyTheme(btn.dataset.themeValue, true);
+  });
+}
+
+applyTheme(getSavedTheme(), false);
 
 // Initial bootstrap
 refreshAll();

@@ -25,6 +25,7 @@
   --status-error: #f7768e;
 
   /* Typography */
+  --font-heading: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrainsMono Nerd Font", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -194,6 +195,7 @@ body::before {
 
 .brand-title {
   margin: 0;
+  font-family: var(--font-heading);
   font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.2;
@@ -441,6 +443,7 @@ body::before {
 
 .section-title {
   margin: 0;
+  font-family: var(--font-heading);
   font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -731,6 +734,7 @@ body::before {
 
 .fleet-name {
   margin: 0;
+  font-family: var(--font-heading);
   font-size: 0.9375rem;
   font-weight: 600;
   color: var(--text-primary);
@@ -1896,6 +1900,7 @@ body.drawer-open {
 
 .xbox-drawer-title {
   margin: 0;
+  font-family: var(--font-heading);
   font-size: 1rem;
   font-weight: 600;
   color: var(--text-primary);
@@ -2134,6 +2139,7 @@ body.drawer-open {
 
 .xbox-ach-name {
   margin: 0;
+  font-family: var(--font-heading);
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-primary);
@@ -2240,4 +2246,227 @@ body.drawer-open {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ==========================================================================
+   Theme Switcher
+   ========================================================================== */
+
+.theme-switcher {
+  display: inline-flex;
+  align-items: center;
+  height: var(--touch-min);
+  padding: 3px;
+  gap: 2px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.theme-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background-color: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--transition), color var(--transition), border-color var(--transition);
+}
+
+.theme-option:hover {
+  color: var(--text-primary);
+}
+
+.theme-option[aria-pressed="true"] {
+  background-color: var(--bg-deep);
+  border-color: var(--accent);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+@media (max-width: 479px) {
+  .theme-option {
+    padding: 0 6px;
+    font-size: 0.6875rem;
+  }
+}
+
+/* ==========================================================================
+   Basalt Theme (Dark UI — zero neon glows)
+   ========================================================================== */
+
+[data-theme="basalt"] {
+  --bg-deep: #11161D;
+  --bg-base: #171E27;
+  --bg-surface: #1F2833;
+  --border: #2D3745;
+  --border-subtle: #2D3745;
+  --text-primary: #E6ECF2;
+  --text-body: #A7B4C4;
+  --text-muted: #788699;
+  --accent: #B0936A;
+  --accent-primary: #B0936A;
+  --cyan: #6EA0BC;
+  --os-macos: #B0936A;
+  --os-windows: #6EA0BC;
+  --os-android: #6D9C7E;
+  --os-xbox: #6EA0BC;
+  --status-healthy: #6D9C7E;
+  --status-warn: #C2955B;
+  --status-error: #BE6B6B;
+
+  --font-heading: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Remove Tokyo Storm radial glow and micro-dash background texture */
+[data-theme="basalt"] body::before {
+  display: none;
+}
+
+/* Primary button hover stays warm brass/info without neon pop */
+[data-theme="basalt"] .btn-primary:hover:not(:disabled) {
+  background-color: #C2A57B;
+  border-color: #C2A57B;
+}
+
+/* Search bar: crisp focus border, zero glow */
+[data-theme="basalt"] .search-bar:focus-within {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
+/* Fleet cards: crisp borders, zero neon glows */
+[data-theme="basalt"] .fleet-card[data-device="mac"],
+[data-theme="basalt"] .fleet-card[data-device="surface"],
+[data-theme="basalt"] .fleet-card[data-device="pixel"],
+[data-theme="basalt"] .fleet-card[data-device="xbox"] {
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+[data-theme="basalt"] .fleet-card[data-device="mac"]:hover,
+[data-theme="basalt"] .fleet-card[data-device="surface"]:hover,
+[data-theme="basalt"] .fleet-card[data-device="pixel"]:hover,
+[data-theme="basalt"] .fleet-card[data-device="xbox"]:hover {
+  border-color: var(--text-muted);
+  box-shadow: none;
+}
+
+/* Device dots: flat, zero glow */
+[data-theme="basalt"] .device-dot-mac,
+[data-theme="basalt"] .device-dot-surface,
+[data-theme="basalt"] .device-dot-pixel,
+[data-theme="basalt"] .device-dot-xbox {
+  box-shadow: none;
+}
+
+/* Platform badges & status pills */
+[data-theme="basalt"] .platform-badge.macos {
+  border-color: rgba(176, 147, 106, 0.45);
+}
+
+[data-theme="basalt"] .platform-badge.windows,
+[data-theme="basalt"] .platform-badge.xbox {
+  border-color: rgba(110, 160, 188, 0.45);
+}
+
+[data-theme="basalt"] .platform-badge.android,
+[data-theme="basalt"] .fleet-state.online {
+  border-color: rgba(109, 156, 126, 0.45);
+}
+
+[data-theme="basalt"] .fleet-state.active,
+[data-theme="basalt"] .fleet-state.standby {
+  border-color: rgba(110, 160, 188, 0.45);
+}
+
+[data-theme="basalt"] .fleet-state.warn,
+[data-theme="basalt"] .fleet-state.stale {
+  border-color: rgba(194, 149, 91, 0.45);
+}
+
+[data-theme="basalt"] .fleet-state.offline,
+[data-theme="basalt"] .fleet-state.error {
+  border-color: rgba(190, 107, 107, 0.45);
+}
+
+/* Link reorder indicators: zero glow */
+[data-theme="basalt"] .link-tile.drop-before,
+[data-theme="basalt"] .link-tile.drop-after {
+  box-shadow: none;
+}
+
+[data-theme="basalt"] .link-tile.drop-before::before,
+[data-theme="basalt"] .link-tile.drop-after::after {
+  box-shadow: none;
+}
+
+/* Xbox drawer & achievement cards: clean Basalt surfaces, zero neon glows */
+[data-theme="basalt"] .xbox-drawer-backdrop {
+  background-color: rgba(11, 14, 19, 0.76);
+}
+
+@media (min-width: 640px) {
+  [data-theme="basalt"] .xbox-drawer {
+    border-left: 1px solid var(--border);
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.4);
+  }
+}
+
+[data-theme="basalt"] .xbox-game-chip:hover {
+  border-color: var(--cyan);
+}
+
+[data-theme="basalt"] .xbox-game-chip.active {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
+[data-theme="basalt"] .xbox-tab:hover {
+  border-color: var(--cyan);
+}
+
+[data-theme="basalt"] .xbox-tab[aria-selected="true"] {
+  background-color: rgba(110, 160, 188, 0.14);
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+[data-theme="basalt"] .xbox-ach-card.is-rare {
+  border-color: rgba(176, 147, 106, 0.55);
+  background: var(--bg-surface);
+  box-shadow: none;
+}
+
+[data-theme="basalt"] .xbox-rare-pill {
+  border-color: rgba(176, 147, 106, 0.5);
+  background-color: rgba(176, 147, 106, 0.14);
+  color: var(--accent);
+}
+
+[data-theme="basalt"] .xbox-secret-pill {
+  border-color: rgba(110, 160, 188, 0.45);
+  background-color: rgba(110, 160, 188, 0.12);
+  color: var(--cyan);
+}
+
+[data-theme="basalt"] .xbox-secret-btn {
+  border-color: rgba(176, 147, 106, 0.45);
+}
+
+[data-theme="basalt"] .xbox-secret-btn:hover {
+  border-color: var(--accent);
+  background-color: rgba(176, 147, 106, 0.1);
 }
